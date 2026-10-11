@@ -1,0 +1,136 @@
+---
+- name: Require reviewed recovery and protected password before mutation
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'edge_alien'
+      - windows_render_account == 'popdam-render'
+      - windows_render_recovery_verified | bool
+      - windows_render_password is defined
+      - windows_render_password | length >= 24
+    fail_msg: Exact reviewed recovery and protected password are required; no mutation performed.
+  no_log: true
+- name: Verify target and refuse active task
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      if ($env:COMPUTERNAME -ne 'EDGE-ALIEN') { throw 'Wrong Windows target' }
+      $task = Get-ScheduledTask -TaskName 'PopDAM Windows Render Agent' -ErrorAction SilentlyContinue
+      if ($task -and $task.State -eq 'Running') { throw 'Active render task; cutover refused' }
+      if (-not (Test-Path 'C:\Program Files\PopDAM\WindowsAgent\node.exe')) { throw 'Agent prerequisite missing' }
+- name: Create protected recovery directory
+  ansible.windows.win_file:
+    path: C:\ProgramData\PopDAM-host-recovery
+    state: directory
+- name: Restrict recovery directory to administrators and SYSTEM
+  ansible.windows.win_powershell:
+    script: |
+      $path = 'C:\ProgramData\PopDAM-host-recovery'
+      $acl = New-Object System.Security.AccessControl.DirectorySecurity
+      $acl.SetAccessRuleProtection($true, $false)
+      foreach ($sid in 'S-1-5-18','S-1-5-32-544') {
+        $identity = New-Object System.Security.Principal.SecurityIdentifier($sid)
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+      }
+      Set-Acl -LiteralPath $path -AclObject $acl
+- name: Preserve task and directory security before changing account or task
+  ansible.windows.win_powershell:
+    script: |
+      $root = 'C:\ProgramData\PopDAM-host-recovery'
+      if (Test-Path "$root\task.xml") { throw 'Existing recovery checkpoint; reconciliation required' }
+      $task = Get-ScheduledTask -TaskName 'PopDAM Windows Render Agent' -ErrorAction SilentlyContinue
+      if ($task) {
+        Export-ScheduledTask -TaskName $task.TaskName | Set-Content "$root\task.xml"
+        $service = New-Object -ComObject Schedule.Service
+        $service.Connect()
+        $service.GetFolder('\').GetTask($task.TaskName).GetSecurityDescriptor(7) | Set-Content "$root\task-security.sddl"
+      }
+      @('C:\Program Files\PopDAM\WindowsAgent','C:\ProgramData\PopDAM','C:\Program Files\PopDAM\WindowsAgent\.env','C:\ProgramData\PopDAM\agent-config.json') | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
+        [pscustomobject]@{Path=$_;Sddl=(Get-Acl -LiteralPath $_).Sddl}
+      } | ConvertTo-Json | Set-Content "$root\acls.json"
+- name: Create ordinary local render account
+  ansible.windows.win_user:
+    name: '{{ windows_render_account }}'
+    password: '{{ windows_render_password }}'
+    update_password: on_create
+    groups: [Users]
+    groups_action: replace
+    password_never_expires: true
+    state: present
+  no_log: true
+- name: Grant batch logon without replacing other principals
+  ansible.windows.win_user_right:
+    name: SeBatchLogonRight
+    users: ['{{ windows_render_account }}']
+    action: add
+- name: Preserve agent self-update and configuration capabilities
+  ansible.windows.win_acl:
+    path: '{{ item }}'
+    user: '{{ windows_render_account }}'
+    rights: Modify
+    type: allow
+    state: present
+    inherit: ContainerInherit,ObjectInherit
+  loop:
+    - '{{ windows_render_install_dir }}'
+    - '{{ windows_render_config_dir }}'
+- name: Restrict configuration directory inheritance to service and administrators
+  ansible.windows.win_powershell:
+    script: |
+      $acl=New-Object Security.AccessControl.DirectorySecurity
+      $acl.SetAccessRuleProtection($true,$false)
+      foreach($identity in 'SYSTEM','BUILTIN\Administrators','popdam-render') {
+        $rights=if($identity -eq 'popdam-render'){'Modify'}else{'FullControl'}
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($identity,$rights,'ContainerInherit,ObjectInherit','None','Allow')))
+      }
+      Set-Acl -LiteralPath 'C:\ProgramData\PopDAM' -AclObject $acl
+- name: Restrict credential files to administrators SYSTEM and render account
+  ansible.windows.win_powershell:
+    script: |
+      foreach ($path in 'C:\Program Files\PopDAM\WindowsAgent\.env','C:\ProgramData\PopDAM\agent-config.json') {
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        $acl = New-Object System.Security.AccessControl.FileSecurity
+        $acl.SetAccessRuleProtection($true, $false)
+        foreach ($sid in 'S-1-5-18','S-1-5-32-544') {
+          $identity = New-Object System.Security.Principal.SecurityIdentifier($sid)
+          $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','Allow')))
+        }
+        $identity = New-Object System.Security.Principal.NTAccount('popdam-render')
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'Modify','Allow')))
+        Set-Acl -LiteralPath $path -AclObject $acl
+- name: Register password-backed boot task
+  community.windows.win_scheduled_task:
+    name: PopDAM Windows Render Agent
+    username: '{{ windows_render_account }}'
+    password: '{{ windows_render_password }}'
+    logon_type: password
+    run_level: limited
+    actions:
+      - path: '{{ windows_render_install_dir }}\popdam-launcher.bat'
+        working_directory: '{{ windows_render_install_dir }}'
+    triggers:
+      - type: boot
+      - type: logon
+        user_id: '{{ windows_render_account }}'
+    restart_count: 3
+    restart_interval: PT1M
+    execution_time_limit: PT0S
+    multiple_instances: 2
+    start_when_available: true
+    disallow_start_if_on_batteries: false
+    stop_if_going_on_batteries: false
+    state: present
+    enabled: true
+  no_log: true
+- name: Grant exact-task read and execute for self-updater restart
+  ansible.windows.win_powershell:
+    script: |
+      $sid = (Get-LocalUser -Name 'popdam-render').SID.Value
+      $service = New-Object -ComObject Schedule.Service
+      $service.Connect()
+      $registered = $service.GetFolder('\').GetTask('PopDAM Windows Render Agent')
+      $security = New-Object Security.AccessControl.RawSecurityDescriptor($registered.GetSecurityDescriptor(4))
+      if (-not ($security.DiscretionaryAcl | Where-Object { $_.SecurityIdentifier.Value -eq $sid -and $_.AccessMask -eq 0x1200a9 })) {
+        $ace = New-Object Security.AccessControl.CommonAce([Security.AccessControl.AceFlags]::None,[Security.AccessControl.AceQualifier]::AccessAllowed,0x1200a9,(New-Object Security.Principal.SecurityIdentifier($sid)),$false,$null)
+        $security.DiscretionaryAcl.InsertAce($security.DiscretionaryAcl.Count,$ace)
+        $registered.SetSecurityDescriptor($security.GetSddlForm([Security.AccessControl.AccessControlSections]::Access),0)
+      } else { $Ansible.Changed = $false }

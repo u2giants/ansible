@@ -1,0 +1,5 @@
+---
+windows_render_account: popdam-render
+windows_render_install_dir: C:\Program Files\PopDAM\WindowsAgent
+windows_render_config_dir: C:\ProgramData\PopDAM
+windows_render_recovery_verified: false

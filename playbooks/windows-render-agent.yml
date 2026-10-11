@@ -1,0 +1,8 @@
+---
+- name: Provision reviewed Windows render startup
+  hosts: windows_render
+  gather_facts: false
+  become: false
+  serial: 1
+  roles:
+    - windows_render_agent
