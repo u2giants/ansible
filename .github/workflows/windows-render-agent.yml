@@ -1,0 +1,40 @@
+name: Windows render startup preview
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Exact independently reviewed commit
+        required: true
+        type: string
+concurrency:
+  group: apply-edge-alien
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bind preview to exact dispatch commit
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          [[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install ansible-core==2.18.7
+      - run: ansible-galaxy collection install -r requirements-windows.yml
+      - run: python3 tests/test-windows-render-agent.py
+      - name: Syntax validation only
+        env:
+          ANSIBLE_CONFIG: ansible-windows.cfg
+        run: ansible-playbook playbooks/windows-render-agent.yml --syntax-check
+      # Provisioning remains deliberately unavailable until independent review
+      # proves executor-loss recovery, shell bootstrap and task restart rights.
+      # Verified administrative SSH key reference for eventual protected apply:
+      # op://vibe_coding/5zgrrzljx52tewbj7excuzvloa/private_key
+      # New local account password reference (not yet provisioned):
+      # op://vibe_coding/edge-alien-popdam-render/password

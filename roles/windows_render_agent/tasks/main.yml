@@ -1,0 +1,23 @@
+---
+- name: Require admitted controller and issue 179 ownership release
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'edge_alien'
+      - windows_render_controller_admitted | default(false) | bool
+      - windows_render_owner_released | default(false) | bool
+    fail_msg: Canonical production admission and resource-owner release required.
+- name: Stage reviewed controller files
+  ansible.windows.win_copy:
+    src: '{{ item }}'
+    dest: 'C:\ProgramData\PopDAM-managed-controller\{{ item }}'
+  loop:
+    - setup-managed-task.ps1
+    - rollback-managed-task.ps1
+- name: Perform bounded managed task migration
+  ansible.windows.win_powershell:
+    path: C:\ProgramData\PopDAM-managed-controller\setup-managed-task.ps1
+    remote_src: true
+    parameters:
+      OwnershipReleased: '{{ windows_render_owner_released | bool }}'
+      LeaseNonce: '{{ windows_render_lease_nonce }}'
+  no_log: true
