@@ -13,6 +13,8 @@ reviewer-approval step and runs only with an assigned AI reviewer's exact-head A
 > docs only when the **Documentation map** below says you need them — do **not** ingest every
 > `.md` file.
 
+**Ask staff only in a shared group chat (owner rule, 2026-12-22).** An AI never messages a staff member privately. It asks in the Teams group with that person, Albert and Albert's Claude, named `<Name>+Claude+Albert`. This grants no permission to send. [Full rule](https://github.com/popcre/shared-db/blob/main/docs/business-rules/company-operations-and-systems-of-record.md#ops-10-ai-asks-staff-only-in-a-shared-group-chat).
+
 ## 1. Project summary
 
 This repo manages the **host/OS layer** of one Hetzner VPS (`hetz`) as code, using **Ansible**
