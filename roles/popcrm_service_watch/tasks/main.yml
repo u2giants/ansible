@@ -1,0 +1,73 @@
+---
+# popcrm_service_watch — email when the always-on POP CRM service stops, and when
+# staff screens report errors (u2giants/popcrm-web#138). See README.md.
+# It reads container logs only; it never starts, stops or changes a container.
+
+- name: Install the watch scripts
+  ansible.builtin.copy:
+    src: "{{ item }}.sh"
+    dest: "/usr/local/bin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - popcrm-client-error-read
+    - popcrm-service-watch
+
+- name: Install the watch services
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - popcrm-service-watch.service
+    - popcrm-service-watch-drill.service
+  notify: Reload systemd
+
+- name: Install the watch timer
+  ansible.builtin.copy:
+    src: popcrm-service-watch.timer
+    dest: /etc/systemd/system/popcrm-service-watch.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: popcrm_service_watch_timer
+  notify: Reload systemd
+
+- name: Flush handlers so the timer unit exists before we enable it
+  ansible.builtin.meta: flush_handlers
+
+# Skipped only in a dry run that has not really installed the timer yet.
+- name: Enable and start the watch timer
+  ansible.builtin.systemd:
+    name: popcrm-service-watch.timer
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and popcrm_service_watch_timer is changed)
+
+# Only on an explicit tag. A `never` tag would not hold here: the role's own
+# phase1 tag is inherited and would select the task on every routine run.
+- name: Run the drill
+  ansible.builtin.systemd:
+    name: popcrm-service-watch-drill.service
+    state: started
+  when: "'popcrm_service_watch_drill' in ansible_run_tags"
+  tags: [popcrm_service_watch_drill]
+
+- name: Read the timer state and the last checks
+  ansible.builtin.shell: |
+    systemctl is-enabled popcrm-service-watch.timer
+    systemctl list-timers --all --no-pager popcrm-service-watch.timer
+    journalctl -u popcrm-service-watch.service -u popcrm-service-watch-drill.service -n 40 --no-pager -o short-iso
+  register: popcrm_service_watch_status
+  changed_when: false
+  when: "'popcrm_service_watch_status' in ansible_run_tags"
+  tags: [popcrm_service_watch_status]
+
+- name: Show the timer state and the last checks
+  ansible.builtin.debug:
+    var: popcrm_service_watch_status.stdout_lines
+  when: "'popcrm_service_watch_status' in ansible_run_tags"
+  tags: [popcrm_service_watch_status]

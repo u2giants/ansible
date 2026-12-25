@@ -1,0 +1,24 @@
+[Unit]
+Description=Check the POP CRM meeting service and email new error reports
+Documentation=https://github.com/u2giants/popcrm-web/issues/138
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# The existing mailer's settings, read by systemd before privileges drop.
+EnvironmentFile=/etc/popcrm-worker-notify.env
+Environment="POPCRM_WATCH_URL={{ popcrm_service_watch_url }}"
+Environment="POPCRM_WATCH_CONTAINERS={{ popcrm_service_watch_containers | join(' ') }}"
+# Root (+) only to read the container log; a failure (-) must not stop the health check.
+ExecStartPre=-+/usr/local/bin/popcrm-client-error-read
+ExecStart=/usr/local/bin/popcrm-service-watch
+# Keeps what was reported and how far the log was read across restarts.
+StateDirectory=popcrm-service-watch
+RuntimeDirectory=popcrm-service-watch
+DynamicUser=yes
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+TimeoutStartSec=360
