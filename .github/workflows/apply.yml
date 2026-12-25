@@ -85,7 +85,7 @@ jobs:
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           SSH_PRIVATE_KEY: op://vibe_coding/ci-deploy-ssh/private_key
-          CLOUDFLARED_TUNNEL_TOKEN: op://vibe_coding/cf-tunnel-hetz/password
+          CLOUDFLARED_TUNNEL_TOKEN: op://vibe_coding/cloudflare-tunnel-tokens/coolify_tunnel_token
 
       # Toolkit-only: the hetz `ai` service-account token install.sh uses to restore
       # reviewer keys. Scoped so a bad reference cannot break routine phase1 applies.

@@ -4,10 +4,11 @@ Manages **only Tunnel 1** (`coolify.designflow.app`): its systemd unit and (opti
 root-only env file holding the tunnel token. Never touches Coolify-managed Tunnels 2 & 3.
 
 ## Token — reconciled (2026-06-24)
-The live tunnel token (180 chars) didn't match the older `cloudflare-tunnel-tokens` 1Password
-fields (240 chars). Resolved by storing the **live, working** token in a dedicated item
-**`op://vibe_coding/cf-tunnel-hetz/password`** (hash-verified to equal the live token). The
-older fields were left untouched.
+The live tunnel token (180 chars) is
+**`op://vibe_coding/cloudflare-tunnel-tokens/coolify_tunnel_token`**. It was hash-verified
+against the live token on 2026-06-24 as the separate item `cf-tunnel-hetz`, which was merged
+into this entry and archived on 2026-12-21. The entry's other token fields (240 chars) belong
+to other tunnels; never use them here.
 
 - `cloudflared_manage_token: false` (default) — routine runs manage only the unit and leave the
   already-correct live env alone, so a full apply never needs the token and never restarts the
@@ -15,7 +16,7 @@ older fields were left untouched.
 - The unit is deployed **verbatim** from `files/cloudflared-coolify.service` (captured from the
   live box) → applying it is a no-op.
 - For a **rebuild / CI** run that must recreate the env: inject the token
-  (`export CLOUDFLARED_TUNNEL_TOKEN="$(op read op://vibe_coding/cf-tunnel-hetz/password)"`,
+  (`export CLOUDFLARED_TUNNEL_TOKEN="$(op read op://vibe_coding/cloudflare-tunnel-tokens/coolify_tunnel_token)"`,
   or via `1password/load-secrets-action`) and set `cloudflared_manage_token: true`. It writes the
   same token → still a no-op on the existing box.
 
