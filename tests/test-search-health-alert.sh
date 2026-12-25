@@ -59,6 +59,10 @@ jq -e '.subject | startswith("TEST")' "$T/sent" >/dev/null || fail "test email s
 [ -z "$(ls "$T/state")" ] || fail "test email touched the outage state"
 echo "PASS: it is marked TEST and leaves the outage state alone"
 
+reset; printf '#!/usr/bin/env bash\nexit 1\n' > "$T/bin/logger"; run; run; run
+printf '#!/usr/bin/env bash\n' > "$T/bin/logger"; sent 1 "a log fault after a sent email does not send it again"
+if bash "$CHECK" > "$T/out" 2>&1; then fail "a failed check must exit non-zero"; fi
+
 # The POP CRM alerts keep their wording.
 reset; bash "$SEARCH_HEALTH_MAILER" popcrm-reroute.service
 jq -e '.sender.name == "POP CRM workers (hetz)" and .subject == "POP CRM worker failed: popcrm-reroute.service" and (.textContent | startswith("A POP CRM background worker failed on host hetz.\n\nFailed unit: popcrm-reroute.service\nFailed at: "))' "$T/sent" >/dev/null || fail "POP CRM wording"

@@ -47,7 +47,7 @@ if curl --fail --silent --show-error \
     -H 'content-type: application/json' \
     --data "${payload}" \
     https://api.brevo.com/v3/smtp/email; then
-  logger -t popcrm-worker-failure-notify "failure notification for ${unit} mailed to ${to}"
+  logger -t popcrm-worker-failure-notify "failure notification for ${unit} mailed to ${to}" || true  # sent: a log fault must not look like a failed send
 else
   status=$?
   logger -t popcrm-worker-failure-notify "FAILURE: could not mail failure notification for ${unit} to ${to} (curl exit ${status})"
