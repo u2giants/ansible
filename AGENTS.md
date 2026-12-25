@@ -292,7 +292,7 @@ are injected at apply time. See `docs/configuration.md` for the full table.
 | Variable / reference | Purpose | Stored where | Required (local apply) | Required (CI) |
 |---|---|---|---|---|
 | `op://vibe_coding/ci-deploy-ssh/private_key` | SSH to the host | 1Password | no (uses owner's key today) | yes (active) |
-| `op://vibe_coding/cf-tunnel-hetz` | Cloudflare Tunnel 1 token | 1Password | only for `cloudflared_coolify` | yes |
+| `op://vibe_coding/cloudflare-tunnel-tokens/coolify_tunnel_token` | Cloudflare Tunnel 1 token | 1Password | only for `cloudflared_coolify` | yes |
 | `OP_SERVICE_ACCOUNT_TOKEN` | 1Password access in CI | **GitHub secret (active)** | no | yes |
 | `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` | Tailscale `tag:ci` ephemeral node | **GitHub secrets (active)** | no | yes |
 | `ENABLE_AUTO_APPLY` | GH repo variable gating real applies | **GitHub repo variable (`true`)** | n/a | yes |
@@ -431,7 +431,7 @@ See `HANDOFF.md` for the detailed continuation state. Summary:
 | done | Phase 2 `docker` **applied to prod** (2026-06-24) — package hold only, no restart, 27 containers stayed up, idempotent | — |
 | done | `ssh_hardening` **applied to prod** (2026-06-24) — root off the public internet; `ai` on (key/password, in 1Password); idempotent | — |
 | done | `firewall` **reworked + applied to prod** (2026-06-24) — declarative SSH lockdown only (no full-table drift); no-op on IPv4, closed an IPv6 gap; idempotent | — |
-| done | `cloudflared` applied to prod (2026-06-24) — unit verbatim (no restart); token reconciled into `op://vibe_coding/cf-tunnel-hetz` (no-op verified) | — |
+| done | `cloudflared` applied to prod (2026-06-24) — unit verbatim (no restart); token reconciled into `op://vibe_coding/cloudflare-tunnel-tokens/coolify_tunnel_token` (no-op verified) | — |
 | done | **Phase 2 complete** — firewall, docker, ssh_hardening, cloudflared all live on prod | — |
 | done | Phase 3 (host-layer scope) — secrets in 1Password; app-layer secrets out of scope (their repos) | — |
 | done | Phase 4 CI **pipeline working** (2026-06-24) — Tailscale tag:ci + 1Password + CI key; **drift detection LIVE** (daily); PR diffs via check.yml | — |

@@ -28,7 +28,7 @@ Set the new host's Tailscale IP in `inventory/hosts.ini` (`[hetzner]`).
 ### 4. Run Ansible — the whole host (phase1 + phase2)
 From the CI pipeline (push) or directly, with secrets injected from 1Password:
 ```bash
-export CLOUDFLARED_TUNNEL_TOKEN="$(op read op://vibe_coding/cf-tunnel-hetz/password)"
+export CLOUDFLARED_TUNNEL_TOKEN="$(op read op://vibe_coding/cloudflare-tunnel-tokens/coolify_tunnel_token)"
 ansible-playbook playbooks/site.yml -l hetzner \
   -e enable_phase2=true \
   -e cloudflared_manage_token=true

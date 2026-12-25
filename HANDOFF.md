@@ -272,7 +272,7 @@ lives in the `backrest-wiz` repo, not here, and needs the real backups.
 
 **Optional / by-design**
 - **`cloudflared_manage_token`** stays `false` (manual). Flip true only for a rebuild/CI run that
-  must (re)write the tunnel env from `op://vibe_coding/cf-tunnel-hetz`.
+  must (re)write the tunnel env from `op://vibe_coding/cloudflare-tunnel-tokens/coolify_tunnel_token`.
 - **`coolify` install** is proven on a fresh box (R7), but the **backrest data-restore** into a
   rebuilt Coolify is the one un-rehearsed recovery step — drill it on a sized box before a real
   disaster (it's `backrest-wiz`'s domain).
@@ -403,7 +403,7 @@ read-only `vibe_coding`, then complete the PR/apply/verification sequence.
 - Credential presence is not credential capability. Always exercise the real
   1Password action; `gh secret list` only proves a secret name exists.
 - The Ansible workflow needs two existing `op://vibe_coding/...` references
-  (`ci-deploy-ssh/private_key` and `cf-tunnel-hetz/password`), so read access to
+  (`ci-deploy-ssh/private_key` and `cloudflare-tunnel-tokens/coolify_tunnel_token`), so read access to
   the `vibe_coding` vault is the narrow compatible 1Password boundary.
 - The retired file was inert host residue: the PR check showed no other drift,
   the apply removed only that file, and the second/final runs were no-ops.
