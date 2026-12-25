@@ -43,7 +43,9 @@ reset; echo 22 > "$T/mailrc"; run; run; sent 1 "a refused send was attempted"
 [ ! -e "$T/state/reported" ] || fail "refused send left the outage marked as reported"
 echo 0 > "$T/mailrc"; run; sent 2 "a refused send is not marked as reported and is sent at the next check"
 run; sent 2 "and only once"
-reset; echo 28 > "$T/mailrc"; run; run; run; sent 1 "a send that timed out is never repeated"
+for rc in 28 18; do
+  reset; echo "$rc" > "$T/mailrc"; run; run; run; sent 1 "a send with an unknown outcome (exit $rc) is never repeated"
+done
 reset; echo 7 > "$T/relayrc"; run; run; sent 0 "mail relay unreachable: nothing sent"
 echo 0 > "$T/relayrc"; run; sent 1 "sent once the mail relay is reachable"
 

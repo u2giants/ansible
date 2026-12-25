@@ -63,8 +63,12 @@ send "PopDAM search is not working normally" \
 rc=$?
 case "$rc" in
   0) echo "Outage email sent" ;;
-  # No reply after connecting (or killed): it may have gone out, so never resend.
-  28 | 52 | 55 | 56 | 129 | 13? | 14?) echo "Email outcome unknown (exit ${rc}); not resending" ;;
-  *) rm -f "$state/reported"; echo "Email refused (exit ${rc}); trying again at the next check" ;;
+  # Certainly not sent: no key (1), no connection (6, 7, 35, 60), refused (22), no mailer (126, 127).
+  1 | 6 | 7 | 22 | 35 | 60 | 126 | 127)
+    rm -f "$state/reported"
+    echo "Email refused (exit ${rc}); trying again at the next check"
+    ;;
+  # Anything else may have gone out, so never resend.
+  *) echo "Email outcome unknown (exit ${rc}); not resending" ;;
 esac
 exit 1
