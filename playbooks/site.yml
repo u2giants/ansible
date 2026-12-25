@@ -95,6 +95,12 @@
       tags: [phase1, search_health_alert]
       when: enable_phase1 | bool
 
+    # POP CRM meeting service down or back, and new error reports from staff
+    # screens (popcrm-web#138). Same mailer and env file.
+    - role: popcrm_service_watch
+      tags: [phase1, popcrm_service_watch]
+      when: enable_phase1 | bool
+
     - role: retired_platform_cleanup
       tags: [phase1, retired_platform_cleanup]
       when: enable_phase1 | bool

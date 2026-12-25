@@ -34,6 +34,8 @@ jobs:
         run: bash tests/test-headroom-proxy.sh
       - name: Test search outage email
         run: bash tests/test-search-health-alert.sh
+      - name: Test POP CRM service watch
+        run: bash tests/test-popcrm-service-watch.sh
       - name: Test apply workflow invariants
         run: bash tests/test-apply-workflow.sh
       - name: Syntax check
