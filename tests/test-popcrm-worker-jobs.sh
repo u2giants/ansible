@@ -104,7 +104,7 @@ pass "empty list: previous files, second apply changes nothing, job runs the old
 apply '["apply-ignore-rules"]' || fail "switching one job"
 [ "$(grep -l popcrm-worker-job /etc/systemd/system/popcrm-*.service)" = "/etc/systemd/system/$UNIT" ] || fail "only the listed job may switch"
 sudo systemd-analyze verify "/etc/systemd/system/$UNIT" 2>&1 | tee "$T/out" | grep -q "$UNIT" && fail "systemd reports a problem in the new unit file"
-run_job; [ "$rc" -eq 0 ] && grep -q 'ran from the image: workers/crm-worker-supabase.mjs QUOTED=\[two words\]' "$T/out" || fail "the job must run from the image with the settings as systemd reads them"
+run_job; [ "$rc" -eq 0 ] && grep -q 'ran from the image: apply-ignore-rules QUOTED=\[two words\]' "$T/out" || fail "the job must run from the image with the settings as systemd reads them"
 [ -z "$(docker ps -aq --filter name=popcrm-job-)" ] || fail "the job container must be gone"
 pass "one job switched: runs from the image, leaves no container"
 
