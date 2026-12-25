@@ -1,0 +1,19 @@
+[Unit]
+Description=Check the PopDAM text search service and email once per outage
+Documentation=https://github.com/u2giants/popdam3/issues/2190
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# The existing mailer's settings, read by systemd before privileges drop.
+EnvironmentFile=/etc/popcrm-worker-notify.env
+ExecStart=/usr/local/bin/search-health-check
+# Keeps the failure count and the "already reported" mark across restarts.
+StateDirectory=search-health-check
+DynamicUser=yes
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+TimeoutStartSec=120

@@ -15,6 +15,10 @@
 #                                (owner decision 2026-11-19)
 #   POP_CRM_WORKER_NOTIFY_FROM   optional — default noreply@designflow.app
 #                                (must be a Brevo-verified sender)
+#
+# Another role may reuse this mailer with its own wording (search_health_alert
+# does) by setting NOTIFY_SENDER_NAME, NOTIFY_SUBJECT and NOTIFY_TEXT. They go
+# into the JSON as they are: fixed text only, no quotes, newlines as literal \n.
 set -euo pipefail
 
 unit="${1:?usage: popcrm-worker-failure-notify <failed unit name>}"
@@ -28,7 +32,11 @@ when="$(TZ=America/New_York date '+%Y-%m-%d %I:%M:%S %p %Z')"
 # JSON built by expansion: every substituted value is either fixed here or a
 # systemd unit name ([A-Za-z0-9:._-] and escape sequences only), so no quoting
 # pitfalls. Literal \n pairs are intentional — JSON needs them escaped.
-payload="{\"sender\":{\"name\":\"POP CRM workers (hetz)\",\"email\":\"${from}\"},\"to\":[{\"email\":\"${to}\"}],\"subject\":\"POP CRM worker failed: ${unit}\",\"textContent\":\"A POP CRM background worker failed on host hetz.\n\nFailed unit: ${unit}\nFailed at: ${when} (America/New_York)\n\nInspect the last 50 journal lines on hetz with:\n\n    journalctl -u ${unit} -n 50\n\nAutomatic systemd OnFailure notification (u2giants/ansible role popcrm_worker_notify).\"}"
+sender_name="${NOTIFY_SENDER_NAME:-POP CRM workers (hetz)}"
+subject="${NOTIFY_SUBJECT:-POP CRM worker failed: ${unit}}"
+text="A POP CRM background worker failed on host hetz.\n\nFailed unit: ${unit}\nFailed at: ${when} (America/New_York)\n\nInspect the last 50 journal lines on hetz with:\n\n    journalctl -u ${unit} -n 50\n\nAutomatic systemd OnFailure notification (u2giants/ansible role popcrm_worker_notify)."
+text="${NOTIFY_TEXT:-$text}"
+payload="{\"sender\":{\"name\":\"${sender_name}\",\"email\":\"${from}\"},\"to\":[{\"email\":\"${to}\"}],\"subject\":\"${subject}\",\"textContent\":\"${text}\"}"
 
 # Brevo (Sendinblue) transactional-email relay API. The API key travels in a
 # request header, never in the URL or the logs; on failure curl's non-zero exit

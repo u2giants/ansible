@@ -1,0 +1,58 @@
+---
+# search_health_alert — one email per outage of the PopDAM text search service
+# (u2giants/popdam3#2190, owner ruling 2026-12-24). See README.md.
+
+- name: Install the search health check script
+  ansible.builtin.copy:
+    src: search-health-check.sh
+    dest: /usr/local/bin/search-health-check
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the search health units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - search-health-check.service
+    - search-health-check.timer
+    - search-health-test-email.service
+  notify: Reload systemd
+
+- name: Flush handlers so the timer unit exists before we enable it
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the search health timer
+  ansible.builtin.systemd:
+    name: search-health-check.timer
+    enabled: true
+    state: started
+
+# Only on an explicit tag. A `never` tag would not hold here: the role's own
+# phase1 tag is inherited and would select the task on every routine run.
+- name: Send one marked test email
+  ansible.builtin.systemd:
+    name: search-health-test-email.service
+    state: started
+  when: "'search_health_test_email' in ansible_run_tags"
+  tags: [search_health_test_email]
+
+- name: Read the timer state and the last checks
+  ansible.builtin.shell: |
+    systemctl is-enabled search-health-check.timer
+    systemctl list-timers --all --no-pager search-health-check.timer
+    journalctl -u search-health-check.service -u search-health-test-email.service -n 30 --no-pager -o short-iso
+  register: search_health_alert_status
+  changed_when: false
+  when: "'search_health_status' in ansible_run_tags"
+  tags: [search_health_status]
+
+- name: Show the timer state and the last checks
+  ansible.builtin.debug:
+    var: search_health_alert_status.stdout_lines
+  when: "'search_health_status' in ansible_run_tags"
+  tags: [search_health_status]
