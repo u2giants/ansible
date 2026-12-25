@@ -89,6 +89,12 @@
       tags: [phase1, popcrm_worker_notify]
       when: enable_phase1 | bool
 
+    # One email per outage of the PopDAM text search service (popdam3#2190).
+    # Uses the mailer and env file of popcrm_worker_notify above.
+    - role: search_health_alert
+      tags: [phase1, search_health_alert]
+      when: enable_phase1 | bool
+
     - role: retired_platform_cleanup
       tags: [phase1, retired_platform_cleanup]
       when: enable_phase1 | bool
