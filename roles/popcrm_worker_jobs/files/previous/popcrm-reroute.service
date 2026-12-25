@@ -1,0 +1,12 @@
+[Unit]
+Description=POP CRM reroute unassigned email messages in Supabase
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ai
+WorkingDirectory=/worksp/popcrm-web
+EnvironmentFile=/home/ai/.crm-worker.env
+TimeoutStartSec=3h
+ExecStart=/usr/bin/node /worksp/popcrm-web/workers/crm-worker-supabase.mjs reroute

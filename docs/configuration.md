@@ -51,7 +51,8 @@ see [`deployment.md`](deployment.md).
 | `headroom_version` | `0.41.0` | pinned `headroom-ai` pipx version (`headroom_proxy`); reinstalled with `--force` when the installed version differs |
 | `headroom_tailnet_ip` | `100.66.37.58` | SAN in the generated TLS cert; the vendored units/script also hardcode this address |
 | `headroom_tls_dir` | `/etc/ai-zcode-headroom/tls` | self-signed CA + server cert, generated only when absent |
-| `popcrm_worker_notify_units` | the five `popcrm-*` worker unit names | units stay owned by the popcrm-web repo; the list only drives `OnFailure=` drop-in paths (`popcrm_worker_notify`) |
+| `popcrm_worker_jobs_from_image` | `[]` | POP CRM timer jobs that run from the released image; every other one gets its previous unit file (`popcrm_worker_jobs`) |
+| `popcrm_worker_notify_units` | the five `popcrm-*` worker unit names | units are owned by the role `popcrm_worker_jobs`; the list only drives `OnFailure=` drop-in paths (`popcrm_worker_notify`) |
 
 The Headroom units set `HEADROOM_ALLOW_UNAUTHENTICATED_BIND=1` and bind to the tailnet address only:
 access control is the Tailscale ACL, not the proxy.

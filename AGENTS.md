@@ -6,8 +6,9 @@ acknowledgement and owner-request flags cannot bypass mutation or production
 refusals. Required proof is read-only. Exact resource and action authorization
 must be followed by a separately reviewed policy change before mutation can run.
 The repository declares `reviewed-production-dispatch` (owner ruling 2026-10-20,
-issue #17, central popcre/ai-devops#1898): a production dispatch reaches the
-reviewer-approval step and runs only with an assigned AI reviewer's exact-head APPROVE.
+issue #17, central popcre/ai-devops#1898): a production dispatch runs only with the owner's
+authorization of that exact change, given with `--acknowledge`. No AI reviewer approval is needed
+(owner ruling 2026-10-29, popcre/ai-devops#2041), and no policy change for a dispatch by this route.
 
 > Read this file first. It is the single source of truth for working in this repo. Load other
 > docs only when the **Documentation map** below says you need them — do **not** ingest every
@@ -154,7 +155,8 @@ casually changed:
 
 ## 8. Container and service inventory
 
-**This repo does not own any containers.** The ~20 application containers and the
+**This repo does not own any long-running containers.** (The `popcrm-*` timer jobs may start a
+container that ends with the job: `roles/popcrm_worker_jobs`.) The ~20 application containers and the
 `coolify-proxy` (Traefik) are owned by **Coolify** and are out of scope — do not manage them
 here. See `docs/ANSIBLE-IMPLEMENTATION-PLAN.md` §2.1.
 
@@ -164,7 +166,8 @@ Host-level systemd services/units that **this repo manages or relies on**:
 |---|---|---|---|
 | `cloudflared-coolify.service` | Cloudflare Tunnel 1 (`coolify.designflow.app`) | `roles/cloudflared_coolify` (Phase 2, gated) | Tunnels 2/3 are Coolify's — never touch |
 | `backrest-dump-watchdog.timer` + `.service` | Self-heal backrest backup agent after docker.sock staleness | `roles/backrest_watchdog` (Phase 1, applied) | units vendored verbatim from `backrest-wiz` |
-| `popcrm-worker-failure-notify@.service` | OnFailure email notifier for the five POP CRM worker units (popcrm-web #64); alerts to u2giants@gmail.com via Brevo | `roles/popcrm_worker_notify` (Phase 1) | adds `OnFailure=` drop-ins only; worker units stay owned by popcrm-web; needs one-time `/etc/popcrm-worker-notify.env` (0600) |
+| `popcrm-worker-failure-notify@.service` | OnFailure email notifier for the five POP CRM worker units (popcrm-web #64); alerts to u2giants@gmail.com via Brevo | `roles/popcrm_worker_notify` (Phase 1) | adds `OnFailure=` drop-ins only; worker units are owned by `popcrm_worker_jobs`; needs one-time `/etc/popcrm-worker-notify.env` (0600) |
+| `popcrm-outlook-ingest`, `-reroute`, `-contact-sync`, `-summarize`, `-apply-ignore-rules` `.service` | The five POP CRM timer jobs (popcrm-web#102) | `roles/popcrm_worker_jobs` (exact tag only, not in Phase 1) | per job: a short container from the live `popcrm-worker` image, or the previous server folder; timers stay owned by popcrm-web |
 | `search-health-check.timer` + `.service` | Checks the PopDAM text search service every 5 minutes; one email per outage (popdam3#2190) | `roles/search_health_alert` (Phase 1) | sends through the `popcrm_worker_notify` mailer and its env file; `search-health-test-email.service` runs only on an explicit tag |
 | `dns-watchdog.timer` + `.service` | Self-heal host DNS (restart `systemd-resolved`) if external resolution breaks | `roles/dns_watchdog` (Phase 1) | script in `/usr/local/sbin`; vendored verbatim; counterpart to `dns_hardening` |
 | `headroom.service`, `headroom-zcode.service`, `zcode-headroom-tls.service` + PERF cron | Headroom AI proxies (:8787 Claude, :8788 Z.ai) and ZCode TLS front (:8443) | `roles/headroom_proxy` (Phase 1) | vendored verbatim 2026-10-20; TLS CA regenerated if absent |
@@ -311,9 +314,8 @@ See `docs/deployment.md` for full detail. Summary of the **real, current** state
   `--check`, alerts on drift, never applies), and `task-gates.yml` (PR/push/manual:
   repository classification and refusal fixtures only).
 - **Current reality:** a merge to `main` does **not** apply. Production runs only by `gh workflow run apply.yml --ref main -f sha=<reviewed main SHA>` (the run refuses unless that SHA is still the main tip, and checks out exactly it)
-  after `ai-task-gates check --before production --reviewer-approval <report>` (the `reviewed-production-dispatch` release) passes
-  in a clean checkout whose HEAD equals live GitHub `main`, with an exact-head AI reviewer APPROVE
-  of that commit. Merging is never itself a production action. Phase 2 remains
+  after `ai-task-gates check --before production --acknowledge "<the owner's authorization of this exact change>"` (the `reviewed-production-dispatch` release) passes
+  in a clean checkout, on Linux, whose HEAD equals live GitHub `main`. Merging is never itself a production action. Phase 2 remains
   gated and is not part of the default apply.
 - **Connection / SSH:** `ssh vps` (alias in the owner's `~/.ssh/config`) reaches the host over
   Tailscale. SSH is exceptional and is used for verification or recovery, not routine changes.

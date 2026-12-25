@@ -1,0 +1,15 @@
+# Managed by Ansible: u2giants/ansible roles/popcrm_worker_jobs (popcrm-web#102).
+[Unit]
+Description={{ item.description }}
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=ai
+EnvironmentFile=/home/ai/.crm-worker.env
+RuntimeDirectory=popcrm-job-{{ item.name }}
+RuntimeDirectoryMode=0700
+TimeoutStartSec={{ item.timeout }}
+ExecStart=/usr/local/bin/popcrm-worker-job run {{ item.name }}
+ExecStopPost=/usr/local/bin/popcrm-worker-job stop
