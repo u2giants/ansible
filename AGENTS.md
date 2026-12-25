@@ -6,8 +6,9 @@ acknowledgement and owner-request flags cannot bypass mutation or production
 refusals. Required proof is read-only. Exact resource and action authorization
 must be followed by a separately reviewed policy change before mutation can run.
 The repository declares `reviewed-production-dispatch` (owner ruling 2026-10-20,
-issue #17, central popcre/ai-devops#1898): a production dispatch reaches the
-reviewer-approval step and runs only with an assigned AI reviewer's exact-head APPROVE.
+issue #17, central popcre/ai-devops#1898): a production dispatch runs only with the owner's
+authorization of that exact change, given with `--acknowledge`. No AI reviewer approval is needed
+(owner ruling 2026-10-29, popcre/ai-devops#2041), and no policy change for a dispatch by this route.
 
 > Read this file first. It is the single source of truth for working in this repo. Load other
 > docs only when the **Documentation map** below says you need them — do **not** ingest every
@@ -313,9 +314,8 @@ See `docs/deployment.md` for full detail. Summary of the **real, current** state
   `--check`, alerts on drift, never applies), and `task-gates.yml` (PR/push/manual:
   repository classification and refusal fixtures only).
 - **Current reality:** a merge to `main` does **not** apply. Production runs only by `gh workflow run apply.yml --ref main -f sha=<reviewed main SHA>` (the run refuses unless that SHA is still the main tip, and checks out exactly it)
-  after `ai-task-gates check --before production --reviewer-approval <report>` (the `reviewed-production-dispatch` release) passes
-  in a clean checkout whose HEAD equals live GitHub `main`, with an exact-head AI reviewer APPROVE
-  of that commit. Merging is never itself a production action. Phase 2 remains
+  after `ai-task-gates check --before production --acknowledge "<the owner's authorization of this exact change>"` (the `reviewed-production-dispatch` release) passes
+  in a clean checkout, on Linux, whose HEAD equals live GitHub `main`. Merging is never itself a production action. Phase 2 remains
   gated and is not part of the default apply.
 - **Connection / SSH:** `ssh vps` (alias in the owner's `~/.ssh/config`) reaches the host over
   Tailscale. SSH is exceptional and is used for verification or recovery, not routine changes.
