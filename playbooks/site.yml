@@ -95,6 +95,13 @@
       tags: [phase1, search_health_alert]
       when: enable_phase1 | bool
 
+    # The five POP CRM timer jobs, from the released image or the previous server
+    # folder (popcrm-web#102). Deliberately NOT in phase1 until all five have
+    # moved: only an exact `tags=popcrm_worker_jobs` dispatch may switch a job.
+    - role: popcrm_worker_jobs
+      tags: [popcrm_worker_jobs]
+      when: enable_phase1 | bool
+
     - role: retired_platform_cleanup
       tags: [phase1, retired_platform_cleanup]
       when: enable_phase1 | bool
