@@ -71,6 +71,7 @@ server without drift: host changes can only land through this pipeline.
 | `popcrm_worker_notify` | 1 | OnFailure email notifier for the POP CRM worker units (popcrm-web #64); drop-ins only, never touches the units |
 | `popcrm_worker_jobs` | exact tag only | unit files of the five POP CRM timer jobs; per job, the released image or the previous server folder (popcrm-web #102) |
 | `search_health_alert` | 1 | one email per PopDAM text search outage, through the `popcrm_worker_notify` mailer (popdam3#2190) |
+| `popcrm_service_watch` | 1 | emails when the always-on POP CRM service stops or staff screens report errors, through the `popcrm_worker_notify` mailer (popcrm-web#138) |
 | `memory_sync_containment` | 1 | preserve Claude memory and remove the retired public-repository sync cron |
 | `ai_devops_toolkit` | maintenance | explicitly gated toolkit history cutover and declared partial-release recovery; never routine Phase 1 |
 | `firewall` | 2 | declarative `iptables` SSH lockdown only (host-owned INPUT rules), netfilter-persistent, fail2ban |

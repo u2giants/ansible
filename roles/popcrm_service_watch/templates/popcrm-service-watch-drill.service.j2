@@ -1,0 +1,22 @@
+[Unit]
+Description=Send three marked test emails through the POP CRM watch
+Documentation=https://github.com/u2giants/popcrm-web/issues/138
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# The existing mailer's settings, read by systemd before privileges drop.
+EnvironmentFile=/etc/popcrm-worker-notify.env
+Environment="POPCRM_WATCH_URL={{ popcrm_service_watch_url }}"
+Environment="POPCRM_WATCH_CONTAINERS={{ popcrm_service_watch_containers | join(' ') }}"
+ExecStart=/usr/local/bin/popcrm-service-watch --drill
+# Keeps what was reported and how far the log was read across restarts.
+StateDirectory=popcrm-service-watch-drill
+RuntimeDirectory=popcrm-service-watch-drill
+DynamicUser=yes
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+TimeoutStartSec=360
