@@ -6,8 +6,9 @@ Emails the owner once when the PopDAM text search service is down
 failed checks in a row).
 
 `search-health-check.timer` runs `/usr/local/bin/search-health-check`, which reads the
-service's public health address. A check fails when there is no good answer **or either
-model is missing**.
+service's public address `/health/search`. A check fails when there is no good answer,
+**either model is missing, or the service's own test search (one a minute) fails or takes
+over 3 seconds** ([popdam3 #2670](https://github.com/u2giants/popdam3/issues/2670)).
 
 - First failure: counted, no email. Second in a row: one email. None while it lasts.
 - A good check ends the outage. No "working again" email, like the POP CRM alerts.
