@@ -1,0 +1,13 @@
+---
+# The public address, so the check also covers the proxy in front of the service.
+popcrm_service_watch_url: https://crm-fireflies.designflow.app/health
+
+# `docker ps` filters that find the service's container. Every match is read, so
+# the old and the new container may run side by side during a release.
+#   - the container started by hand, by its fixed name
+#   - the Coolify app popcrm-worker (popcrm-web#102), by the app name Coolify puts
+#     on every container it starts; the container name itself changes each release
+# No spaces inside a filter.
+popcrm_service_watch_containers:
+  - name=^popcrm-fireflies$
+  - label=coolify.resourceName=popcrm-worker
