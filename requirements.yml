@@ -1,12 +1,9 @@
 ---
-# The plan (§4) mandates ansible.builtin modules only, so any AI session can run
-# this with a stock Ansible install and zero exotic dependencies.
-#
-# ansible.posix is the single small, universally-available exception: it provides
-# the idempotent sysctl / authorized_key helpers used by the firewall and users
-# roles. It ships with the `ansible` package already; pinned here only so CI can
-# `ansible-galaxy collection install -r requirements.yml` deterministically.
+# Collections used by this repository. The check, apply, and drift workflows
+# install them via the pinned PyPI bundle ansible==14.7.0, so Galaxy outages
+# cannot block those runs.
 collections:
+  # For the idempotent sysctl and authorized_key helpers.
   - name: ansible.posix
     version: ">=1.5.0"
   # For the idempotent global-npm install in the dev_tools role (recovery R2).
