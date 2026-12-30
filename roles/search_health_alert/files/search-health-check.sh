@@ -3,14 +3,15 @@
 #
 # Run every 5 minutes by search-health-check.timer (role search_health_alert,
 # u2giants/popdam3#2190, owner ruling 2026-12-24). A check fails when the service does not
-# answer or either model is missing. Two failures in a row send one email through
+# answer, either model is missing, or its own test search (one a minute) fails or
+# takes over 3 seconds (popdam3#2670). Two failures in a row send one email through
 # the existing popcrm_worker_notify mailer; a good check ends the outage.
 #
 #   search-health-check               check, and alert if due
 #   search-health-check --test-email  send one marked test email; state untouched
 set -uo pipefail
 
-url="${SEARCH_HEALTH_URL:-https://text-embed.designflow.app/health}"
+url="${SEARCH_HEALTH_URL:-https://text-embed.designflow.app/health/search}"
 mailer="${SEARCH_HEALTH_MAILER:-/usr/local/bin/popcrm-worker-failure-notify}"
 state="${STATE_DIRECTORY:?run through search-health-check.service}"
 now="$(TZ=America/New_York date '+%Y-%m-%d %I:%M %p %Z')"
@@ -28,7 +29,7 @@ if [ "${1:-}" = "--test-email" ]; then
 fi
 
 if ! body="$(curl -fsS --max-time 20 "$url")"; then
-  problem="The text search service did not answer."
+  problem="The text search service did not answer, or its own test searches fail or are too slow."
 elif ! jq -e '.ok == true and ([.model, .text_model] | all(type == "string" and length > 0))' \
     >/dev/null 2>&1 <<<"$body"; then
   problem="The text search service answered, but not with both of its search models."

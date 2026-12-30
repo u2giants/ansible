@@ -12,7 +12,7 @@ cat > "$T/bin/curl" <<'EOS'
 #!/usr/bin/env bash
 data=""; for ((i = 1; i <= $#; i++)); do [ "${!i}" = --data ] && { j=$((i + 1)); data="${!j}"; }; done
 case "${!#}" in
-  */health) [ -s "$T/health" ] || exit 22; cat "$T/health" ;;
+  */health/search) [ -s "$T/health" ] || exit 22; cat "$T/health" ;;
   */smtp/email) printf '%s\n' "$data" >> "$T/sent"; [ ! -e "$T/kill" ] || kill -9 "$(cat "$T/pid")"; exit "$(cat "$T/mailrc")" ;;
   *) exit "$(cat "$T/relayrc")" ;;
 esac
