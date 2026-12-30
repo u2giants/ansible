@@ -65,8 +65,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ansible-core
-      - run: ansible-galaxy collection install -r requirements.yml
+      - run: pip install ansible==14.7.0
       - name: Test recoverable AI DevOps toolkit cutover
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.tags == 'ai_devops_toolkit'
         run: bash tests/test-ai-devops-toolkit.sh

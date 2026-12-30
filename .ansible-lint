@@ -1,5 +1,6 @@
 # ansible-lint config — keep it strict but pragmatic for a single-host, builtin-only project.
 profile: moderate
+offline: true
 
 exclude_paths:
   - .github/
