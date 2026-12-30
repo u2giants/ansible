@@ -27,10 +27,9 @@ Worker units covered (list in `defaults/main.yml`): `popcrm-outlook-ingest`,
 
 ## Scope boundary
 
-The worker `.service`/`.timer` units themselves are owned by the **popcrm-web**
-repo (installed per its `docs/deployment.md`). This role never copies or edits
-them — it only adds the least-invasive systemd drop-in per unit, so the two
-repos cannot drift. The notifier unit deliberately has no `OnFailure` of its
+The worker `.service` files are owned by the role `popcrm_worker_jobs`, and the
+`.timer` files by the **popcrm-web** repo. This role never copies or edits them —
+it only adds the least-invasive systemd drop-in per unit. The notifier unit deliberately has no `OnFailure` of its
 own: a broken notifier must fail visibly in the journal, not loop.
 
 ## The env file (one manual deploy step)

@@ -10,10 +10,9 @@
 # SMTP-relay HTTP API (popcrm-web issue #64, owner decision 2026-11-19:
 # alerts go to u2giants@gmail.com).
 #
-# Scope boundary: the worker .service/.timer units themselves stay owned by the
-# popcrm-web repo (installed per its docs/deployment.md). This role touches them
-# only through least-invasive systemd drop-ins that add the OnFailure= line —
-# it never copies or edits the unit files, so the two repos cannot drift.
+# Scope boundary: the worker .service files are owned by the popcrm_worker_jobs
+# role and the .timer files by the popcrm-web repo. This role touches them only
+# through least-invasive systemd drop-ins that add the OnFailure= line.
 #
 # No secret ever enters this repo: the Brevo API key is read at runtime by
 # systemd (PID 1) from the root-only /etc/popcrm-worker-notify.env (mode 0600,

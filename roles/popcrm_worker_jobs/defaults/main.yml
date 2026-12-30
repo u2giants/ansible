@@ -1,0 +1,13 @@
+---
+# The five POP CRM timer jobs. description and timeout are the ones installed
+# before this role existed.
+popcrm_worker_jobs:
+  - { name: apply-ignore-rules, timeout: 20min, description: POP CRM apply ignore rules to unrouted email messages }
+  - { name: contact-sync, timeout: 20min, description: POP CRM contact sync from Supabase email messages }
+  - { name: outlook-ingest, timeout: 10min, description: POP CRM Outlook ingest into Supabase }
+  - { name: reroute, timeout: 3h, description: POP CRM reroute unassigned email messages in Supabase }
+  - { name: summarize, timeout: 30min, description: POP CRM opportunity summary refresh }
+
+# THE SWITCH: jobs that run from the released image. A job that is not listed
+# gets its previous unit file, which runs from the server folder.
+popcrm_worker_jobs_from_image: []

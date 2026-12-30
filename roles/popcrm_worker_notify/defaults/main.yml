@@ -1,6 +1,6 @@
 ---
-# The five POP CRM worker units (popcrm-web systemd/). The units themselves are
-# owned by the popcrm-web repo; this list only drives the drop-in path.
+# The five POP CRM worker units. The unit files are owned by the role
+# popcrm_worker_jobs; this list only drives the drop-in path.
 popcrm_worker_notify_units:
   - popcrm-outlook-ingest
   - popcrm-reroute

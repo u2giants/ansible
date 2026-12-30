@@ -1,0 +1,66 @@
+---
+# popcrm_worker_jobs - owns the five POP CRM timer job unit files and chooses,
+# per job, the released image or the previous server folder (popcrm-web#102).
+# It never starts, stops or restarts a job, and leaves timers and the
+# popcrm_worker_notify drop-ins alone. See README.md.
+
+- name: Refuse a job name that does not exist
+  ansible.builtin.assert:
+    that: popcrm_worker_jobs_from_image | difference(popcrm_worker_jobs | map(attribute='name')) | length == 0
+    fail_msg: popcrm_worker_jobs_from_image names an unknown job
+
+- name: See whether a POP CRM job is running now
+  ansible.builtin.command: systemctl list-units --state=activating --plain --no-legend popcrm-*.service
+  register: popcrm_worker_jobs_running
+  changed_when: false
+  check_mode: false
+
+- name: Change unit files only between runs
+  ansible.builtin.assert:
+    that: popcrm_worker_jobs_running.stdout | trim | length == 0
+    fail_msg: "A POP CRM job is running. Apply again when it has ended: {{ popcrm_worker_jobs_running.stdout }}"
+
+- name: Create the folder for the Outlook quarantine file
+  ansible.builtin.file:
+    path: /home/ai/.crm-worker-state
+    state: directory
+    owner: ai
+    group: ai
+    mode: "0700"
+
+- name: Install the script that runs a job from the released image
+  ansible.builtin.copy:
+    src: popcrm-worker-job.sh
+    dest: /usr/local/bin/popcrm-worker-job
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the unit file of each job that runs from the released image
+  ansible.builtin.template:
+    src: popcrm-job.service.j2
+    dest: "/etc/systemd/system/popcrm-{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ popcrm_worker_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name in popcrm_worker_jobs_from_image
+  notify: Reload systemd
+
+- name: Install the previous unit file of every other job
+  ansible.builtin.copy:
+    src: "previous/popcrm-{{ item.name }}.service"
+    dest: "/etc/systemd/system/popcrm-{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ popcrm_worker_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name not in popcrm_worker_jobs_from_image
+  notify: Reload systemd
+
+- name: Flush handlers so the next timer run uses the new files
+  ansible.builtin.meta: flush_handlers
