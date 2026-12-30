@@ -10,5 +10,4 @@ popcrm_worker_jobs:
 
 # THE SWITCH: jobs that run from the released image. A job that is not listed
 # gets its previous unit file, which runs from the server folder.
-popcrm_worker_jobs_from_image:
-  - apply-ignore-rules
+popcrm_worker_jobs_from_image: []
