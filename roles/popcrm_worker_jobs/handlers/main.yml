@@ -1,4 +1,4 @@
 ---
-- name: Reload systemd
+- name: Reload systemd for popcrm_worker_jobs
   ansible.builtin.systemd:
     daemon_reload: true
