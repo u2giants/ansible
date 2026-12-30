@@ -19,6 +19,12 @@ c62c99c0e99bc00632ad19f2d3e0cc298fa101ea6cf0023981b1390a68cf906c  popcrm-summari
 EOS
 pass "the previous unit files are exact"
 
+if grep -Eq "^[[:space:]-]*(name|notify):[[:space:]]+['\"]?Reload systemd['\"]?([[:space:]]+#.*)?[[:space:]]*$" \
+  "$ROLE/handlers/main.yml" "$ROLE/tasks/main.yml"; then
+  fail "the worker role must not use the shared Reload systemd handler name"
+fi
+pass "the worker role avoids the shared Reload systemd handler name"
+
 # --- the script against a fake docker ---
 mkdir "$T/bin" "$T/run"
 cat > "$T/bin/docker" <<'EOS'
@@ -67,6 +73,9 @@ pass "stop touches only the container this run left behind"
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "SKIP: the real switch runs only on a GitHub-hosted runner"; exit 0
 fi
+if [ "$(uname -s)" != Linux ] || [ ! -d /run/systemd/system ]; then
+  echo "SKIP: the real switch requires active systemd on Linux"; exit 0
+fi
 APP=q22em1knlyspwejtaylgwnc8
 UNIT=popcrm-apply-ignore-rules.service
 id ai >/dev/null 2>&1 || sudo useradd -m ai
@@ -102,6 +111,9 @@ app good; run_job; [ "$rc" -eq 0 ] && grep -q 'ran the old way: apply-ignore-rul
 pass "empty list: previous files, second apply changes nothing, job runs the old way"
 
 apply '["apply-ignore-rules"]' || fail "switching one job"
+for f in "$ROLE"/files/previous/*.service; do
+  [ "$(systemctl show -p NeedDaemonReload --value "$(basename "$f")")" = no ] || fail "systemd must load the current worker unit files after apply"
+done
 [ "$(grep -l popcrm-worker-job /etc/systemd/system/popcrm-*.service)" = "/etc/systemd/system/$UNIT" ] || fail "only the listed job may switch"
 sudo systemd-analyze verify "/etc/systemd/system/$UNIT" 2>&1 | tee "$T/out" | grep -q "$UNIT" && fail "systemd reports a problem in the new unit file"
 run_job; [ "$rc" -eq 0 ] && grep -q 'ran from the image: apply-ignore-rules QUOTED=\[two words\]' "$T/out" || fail "the job must run from the image with the settings as systemd reads them"
@@ -110,6 +122,14 @@ pass "one job switched: runs from the image, leaves no container"
 
 app; run_job; [ "$rc" -ne 0 ] && grep -q 'not guessing a version' "$T/out" || fail "without the app the unit must fail"
 pass "without the app the unit fails"
+
+# The failed unit stays loaded, so changing only its timestamp makes it stale
+# without giving the role any file content to update.
+sudo touch "/etc/systemd/system/$UNIT"
+[ "$(systemctl show -p NeedDaemonReload --value "$UNIT")" = yes ] || fail "the worker unit must be stale before reapplying"
+apply '["apply-ignore-rules"]' || fail "reapplying with a stale worker unit"
+[ "$(systemctl show -p NeedDaemonReload --value "$UNIT")" = no ] || fail "reapply must reload a stale worker unit"
+pass "reapply reloads a stale unit whose file already has the right contents"
 
 app hang
 sudo mkdir -p "/run/systemd/system/$UNIT.d"
