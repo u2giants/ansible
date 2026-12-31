@@ -12,3 +12,4 @@ popcrm_worker_jobs:
 # gets its previous unit file, which runs from the server folder.
 popcrm_worker_jobs_from_image:
   - apply-ignore-rules
+  - outlook-ingest
