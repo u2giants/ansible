@@ -13,4 +13,5 @@ popcrm_worker_jobs:
 popcrm_worker_jobs_from_image:
   - apply-ignore-rules
   - outlook-ingest
+  - reroute
   - summarize
