@@ -153,12 +153,15 @@ assert rules.index('tcp dport { 22, 80, 443, 5432 } drop') < rules.index("ct sta
 
 backup = settings(render("oracle_pgbackrest", "pgbackrest.conf"))
 assert {
+    "process-max": "4",
     "repo1-type": "s3",
+    "repo1-bundle": "y",
     "repo1-s3-region": "nyc3",
     "repo1-s3-endpoint": "nyc3.digitaloceanspaces.com",
     "repo1-cipher-type": "aes-256-cbc",
     "repo2-cipher-type": "aes-256-cbc",
     "repo2-type": "sftp",
+    "repo2-bundle": "y",
     "repo2-path": "/home/oracle-pgbackrest",
     "repo2-sftp-host": defaults["pgbackrest_synology_host"],
     "repo2-sftp-host-user": "ai",
