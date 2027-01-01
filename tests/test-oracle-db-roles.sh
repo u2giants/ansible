@@ -166,6 +166,7 @@ assert {
     "repo2-sftp-public-key-file": "/etc/oracle-pgbackrest/synology.key.pub",
     "repo2-sftp-known-host": "/etc/oracle-pgbackrest/known_hosts",
     "repo2-sftp-host-key-check-type": "strict",
+    "repo2-sftp-host-key-hash-type": "sha256",
     "repo2-retention-full": "4",
 }.items() <= backup.items()
 assert {"repo2-host", "repo2-host-type", "repo2-host-user", "cmd-ssh"}.isdisjoint(backup)
