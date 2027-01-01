@@ -43,6 +43,7 @@ assert secrets['with']['export-env'] is True
 runtime = Path('inventory/group_vars/oracle_db.yml').read_text(encoding='utf-8')
 required = set(re.findall(r"lookup\('ansible\.builtin\.env', '([A-Z0-9_]+)'\)", runtime))
 required.add('ORACLE_DB_KNOWN_HOSTS')
+assert 'PGBACKREST_SYNOLOGY_SSH_PUBKEY' in required
 assert set(reference_guard['env']['REFERENCES'].splitlines()) == {
     name + '_REF=${{ vars.' + name + '_REF }}' for name in required
 }
@@ -110,7 +111,8 @@ def reference_env(values):
 
 run(reference_guard, env=reference_env(references))
 for bad_reference in ('', 'op://another_vault/item/field', 'plaintext'):
-    run(reference_guard, env=reference_env(references | {'ORACLE_DB_SSH_USER_REF': bad_reference}), succeeds=False)
+    for name in ('ORACLE_DB_SSH_USER_REF', 'PGBACKREST_SYNOLOGY_SSH_PUBKEY_REF'):
+        run(reference_guard, env=reference_env(references | {name: bad_reference}), succeeds=False)
 
 for tags in ('phase1', 'oracle_postgres', 'oracle_pgbackrest', 'oracle_postgres,oracle_pgbackrest', 'oracle_db_firewall'):
     tag_env = {'DEPLOY_TAGS': tags}
@@ -130,7 +132,9 @@ for tags in ('oracle_db_firewall,phase1', 'phase1,oracle_db_firewall', 'phase2',
     run(tag_guard, env={'DEPLOY_TAGS': tags}, succeeds=False)
 
 check = yaml.safe_load(Path('.github/workflows/check.yml').read_text(encoding='utf-8'))
-assert any(step.get('run') == 'bash tests/test-apply-oracle-db-workflow.sh' for step in check['jobs']['lint']['steps'])
+lint_commands = {step.get('run') for step in check['jobs']['lint']['steps']}
+assert 'bash tests/test-apply-oracle-db-workflow.sh' in lint_commands
+assert 'ansible-playbook -i inventory/oracle_db.ini playbooks/oracle-db-bootstrap.yml --syntax-check' in lint_commands
 PY
 
 echo "PASS: Oracle database apply workflow invariants"

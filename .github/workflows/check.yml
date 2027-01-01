@@ -47,6 +47,8 @@ jobs:
         run: bash tests/test-oracle-db-roles.sh
       - name: Syntax check dedicated Oracle database playbook
         run: ansible-playbook -i inventory/oracle_db.ini playbooks/oracle-db.yml --syntax-check
+      - name: Syntax check Oracle database bootstrap playbook
+        run: ansible-playbook -i inventory/oracle_db.ini playbooks/oracle-db-bootstrap.yml --syntax-check
 
   check-diff:
     runs-on: ubuntu-latest

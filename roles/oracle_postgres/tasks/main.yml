@@ -197,4 +197,5 @@
 - name: Ensure PostgreSQL is running
   ansible.builtin.systemd_service:
     name: "{{ oracle_db_service }}"
+    daemon_reload: true
     state: started

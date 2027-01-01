@@ -1,0 +1,22 @@
+---
+- name: Bootstrap the dedicated Oracle database host
+  hosts: oracle_db
+  gather_facts: false
+  become: true
+  vars:
+    ansible_host: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_BOOTSTRAP_HOST') | trim }}"
+    ansible_user: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_BOOTSTRAP_USER') | trim | default('root', true) }}"
+    ansible_ssh_common_args: >-
+      -o StrictHostKeyChecking=yes {{ lookup('ansible.builtin.env', 'ORACLE_DB_BOOTSTRAP_SSH_ARGS') }}
+  pre_tasks:
+    - name: Require the dedicated Oracle bootstrap destination
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'oracle-db-ash-1'
+          - ansible_host | length > 0
+        fail_msg: Use the dedicated Oracle inventory and set ORACLE_DB_BOOTSTRAP_HOST.
+    - name: Gather the target distribution facts
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', distribution]
+  roles:
+    - oracle_bootstrap

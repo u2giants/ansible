@@ -7,14 +7,15 @@
       - pgbackrest_synology_host is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*\\.ts\\.net\\Z')
       - pgbackrest_synology_known_hosts | trim | length > 0
       - pgbackrest_synology_ssh_key | trim | length > 0
+      - pgbackrest_synology_ssh_pubkey | trim | length > 0
       - pgbackrest_cipher_pass is match('[!-~]{32,}\\Z')
       - pgbackrest_s3_key is match('[a-zA-Z0-9]+\\Z')
       - pgbackrest_s3_key_secret is match('[a-zA-Z0-9+/=]+\\Z')
   no_log: true
 
-- name: Install pgBackRest and its SSH client
+- name: Install pgBackRest
   ansible.builtin.apt:
-    name: [pgbackrest, openssh-client]
+    name: pgbackrest
     state: present
 
 - name: Create the protected backup configuration directory
@@ -45,17 +46,10 @@
     mode: "{{ item.mode }}"
   loop:
     - {filename: synology.key, content: "{{ pgbackrest_synology_ssh_key }}", mode: "0640"}
+    - {filename: synology.key.pub, content: "{{ pgbackrest_synology_ssh_pubkey }}", mode: "0644"}
     - {filename: known_hosts, content: "{{ pgbackrest_synology_known_hosts }}", mode: "0640"}
   no_log: true
   diff: false
-
-- name: Install the Tailscale-bound pgBackRest SSH client
-  ansible.builtin.copy:
-    src: oracle-pgbackrest-ssh.sh
-    dest: /usr/local/sbin/oracle-pgbackrest-ssh
-    owner: root
-    group: root
-    mode: "0755"
 
 - name: Configure both encrypted backup repositories
   ansible.builtin.template:
