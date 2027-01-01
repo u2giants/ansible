@@ -1,0 +1,200 @@
+---
+- name: Validate PostgreSQL inputs
+  ansible.builtin.assert:
+    that:
+      - oracle_postgres_major | string in ['17', '18']
+      - oracle_db_nvme_source | length > 0
+      - oracle_postgres_tls_cert is match('-----BEGIN CERTIFICATE-----')
+      - oracle_postgres_tls_key is match('-----BEGIN (?:RSA |EC )?PRIVATE KEY-----')
+  no_log: true
+
+- name: Read the filesystem backing the approved local NVMe mount
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --raw, --mountpoint, "{{ oracle_db_nvme_mount }}", --output, "SOURCE,FSTYPE"]
+  register: oracle_postgres_mount
+  changed_when: false
+  check_mode: false
+
+- name: Verify the provisioned data disk before creating any directories
+  ansible.builtin.assert:
+    that:
+      - oracle_postgres_mount.stdout.split() == [oracle_db_nvme_source, 'ext4']
+    fail_msg: The approved local NVMe device must already be mounted as ext4.
+
+- name: Check that the data and WAL directories resolve onto the approved mount
+  ansible.builtin.shell: |
+    set -eu
+    path=$(realpath -m -- {{ item | quote }})
+    test "$path" = {{ item | quote }}
+    while [ ! -e "$path" ]; do path=$(dirname -- "$path"); done
+    findmnt --noheadings --raw --target "$path" --output SOURCE,FSTYPE
+  args:
+    executable: /bin/bash
+  loop: ["{{ oracle_db_data_dir }}", "{{ oracle_db_wal_dir }}"]
+  register: oracle_postgres_path_mount
+  changed_when: false
+  failed_when: >-
+    oracle_postgres_path_mount.rc != 0 or
+    oracle_postgres_path_mount.stdout != oracle_postgres_mount.stdout
+  check_mode: false
+
+- name: Create the directory for scoped apt signing keys
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the PostgreSQL repository signing key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /etc/apt/keyrings/oracle-pgdg.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable the signed PGDG apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/oracle-pgdg.asc] https://apt.postgresql.org/pub/repos/apt resolute-pgdg main"
+    filename: oracle-pgdg
+    state: present
+
+- name: Install PostgreSQL cluster management
+  ansible.builtin.apt:
+    name: postgresql-common
+    state: present
+    policy_rc_d: 101
+
+- name: Prevent packages from creating a default cluster
+  ansible.builtin.lineinfile:
+    path: /etc/postgresql-common/createcluster.conf
+    regexp: '^\s*#?\s*create_main_cluster\s*='
+    line: 'create_main_cluster = false'
+    mode: "0644"
+
+- name: Install PostgreSQL with vector and bundled contrib extensions
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ oracle_postgres_major }}"
+      - "postgresql-{{ oracle_postgres_major }}-pgvector"
+    state: present
+    policy_rc_d: 101
+
+- name: Configure optional PGroonga packages
+  ansible.builtin.include_tasks: pgroonga.yml
+  when: oracle_postgres_enable_pgroonga | bool
+
+- name: Create the PostgreSQL storage parent
+  ansible.builtin.file:
+    path: "{{ oracle_db_data_dir | dirname }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0700"
+
+- name: Read the existing PostgreSQL major marker
+  ansible.builtin.stat:
+    path: "{{ oracle_db_data_dir }}/PG_VERSION"
+  register: oracle_postgres_major_marker
+
+- name: Verify the existing data directory belongs to the requested major
+  when: oracle_postgres_major_marker.stat.exists
+  block:
+    - name: Read the initialized data directory version
+      ansible.builtin.slurp:
+        src: "{{ oracle_db_data_dir }}/PG_VERSION"
+      register: oracle_postgres_data_version
+
+    - name: Reject an in-place major version switch
+      ansible.builtin.assert:
+        that:
+          - oracle_postgres_data_version.content | b64decode | trim == oracle_postgres_major | string
+
+- name: Initialize the PostgreSQL cluster with page checksums and local WAL
+  ansible.builtin.command:
+    argv:
+      - pg_createcluster
+      - --start-conf=manual
+      - "--datadir={{ oracle_db_data_dir }}"
+      - --port=5432
+      - "{{ oracle_postgres_major }}"
+      - oracle
+      - --
+      - "--waldir={{ oracle_db_wal_dir }}"
+      - --data-checksums
+    creates: "{{ oracle_db_config_dir }}/postgresql.conf"
+
+- name: Read the existing cluster's WAL link
+  ansible.builtin.stat:
+    path: "{{ oracle_db_data_dir }}/pg_wal"
+    follow: false
+  register: oracle_postgres_wal_link
+
+- name: Verify that the cluster uses the intended WAL directory
+  ansible.builtin.assert:
+    that:
+      - oracle_postgres_wal_link.stat.islnk | default(false)
+      - oracle_postgres_wal_link.stat.lnk_source | default('') == oracle_db_wal_dir
+
+- name: Install PostgreSQL TLS material
+  ansible.builtin.copy:
+    content: "{{ item.content | trim }}\n"
+    dest: "{{ oracle_db_config_dir }}/{{ item.filename }}"
+    owner: root
+    group: postgres
+    mode: "{{ item.mode }}"
+  loop:
+    - {filename: server.crt, content: "{{ oracle_postgres_tls_cert }}", mode: "0644"}
+    - {filename: server.key, content: "{{ oracle_postgres_tls_key }}", mode: "0640"}
+  no_log: true
+  diff: false
+  notify: Restart Oracle PostgreSQL
+
+- name: Install the PostgreSQL access and server settings
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ oracle_db_config_dir }}/{{ item }}"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  loop: [pg_hba.conf, postgresql.conf]
+  notify: Restart Oracle PostgreSQL
+
+- name: Require the local data mount before every PostgreSQL start
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ oracle_db_service }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the PostgreSQL service mount dependency
+  ansible.builtin.copy:
+    content: |
+      [Unit]
+      RequiresMountsFor={{ oracle_db_data_dir }} {{ oracle_db_wal_dir }}
+      Wants=network-online.target
+      After=network-online.target
+    dest: "/etc/systemd/system/{{ oracle_db_service }}.d/local-storage.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Oracle PostgreSQL
+
+- name: Enable the configured cluster at boot
+  ansible.builtin.copy:
+    content: "auto\n"
+    dest: "{{ oracle_db_config_dir }}/start.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Oracle PostgreSQL
+
+- name: Apply PostgreSQL settings before configuring archiving
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure PostgreSQL is running
+  ansible.builtin.systemd_service:
+    name: "{{ oracle_db_service }}"
+    state: started

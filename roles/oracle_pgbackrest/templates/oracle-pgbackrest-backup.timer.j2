@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule Oracle pgBackRest {{ item.type }} backup
+
+[Timer]
+OnCalendar={{ item.calendar }}
+Persistent={{ item.persistent }}
+Unit=oracle-pgbackrest-backup@{{ item.type }}.service
+
+[Install]
+WantedBy=timers.target

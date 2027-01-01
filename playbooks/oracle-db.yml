@@ -1,0 +1,74 @@
+---
+- name: Configure the dedicated Ashburn PostgreSQL server
+  hosts: oracle_db
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Require the dedicated inventory host and explicit SSH settings before connecting
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'oracle-db-ash-1'
+          - ansible_host | default('') | length > 0
+          - ansible_user | default('') | length > 0
+        fail_msg: Supply the dedicated Ashburn hostname and SSH user through the controller environment.
+      tags: [always]
+
+    - name: Require both phase two switches when the firewall is explicitly requested
+      ansible.builtin.assert:
+        that:
+          - enable_phase2 | bool
+          - oracle_db_firewall_apply | bool
+      when: "['phase2', 'oracle_db_firewall'] | intersect(ansible_run_tags) | length > 0"
+      tags: [always]
+
+    - name: Gather dedicated host facts
+      ansible.builtin.setup:
+      tags: [always]
+
+    - name: Verify the operating system and private network inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.hostname == inventory_hostname
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_release == 'resolute'
+          - oracle_db_private_iface is match('[a-zA-Z0-9_-]{1,15}\\Z')
+          - oracle_db_private_iface not in ['lo', 'tailscale0']
+          - oracle_db_private_iface in ansible_facts.interfaces
+          - oracle_db_private_lan_ip in ansible_facts.all_ipv4_addresses
+          - oracle_db_private_lan_ip != hetz_private_lan_ip
+          - oracle_db_private_lan_ip is match(private_ipv4)
+          - hetz_private_lan_ip is match(private_ipv4)
+      vars:
+        octet: '(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])'
+        private_ipv4: '^(?:10\.{{ octet }}|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)\.{{ octet }}\.{{ octet }}\Z'
+      tags: [always]
+
+    - name: Read the dedicated private interface addresses
+      ansible.builtin.command: "ip -j -4 address show dev {{ oracle_db_private_iface }}"
+      register: oracle_db_private_addresses
+      changed_when: false
+      check_mode: false
+      tags: [always]
+
+    - name: Verify PostgreSQL will bind to the intended private interface
+      ansible.builtin.assert:
+        that:
+          - oracle_db_private_lan_ip in (oracle_db_private_addresses.stdout | from_json | first).addr_info | map(attribute='local')
+      tags: [always]
+
+  roles:
+    - role: oracle_db_firewall
+      when:
+        - enable_phase2 | bool
+        - oracle_db_firewall_apply | bool
+      tags: [phase2, oracle_db_firewall]
+
+    - role: oracle_postgres
+      when: enable_phase1 | bool
+      tags: [phase1, oracle_postgres]
+
+    - role: oracle_pgbackrest
+      when: enable_phase1 | bool
+      tags: [phase1, oracle_pgbackrest]

@@ -1,0 +1,32 @@
+[global]
+repo1-type=s3
+repo1-path=/oracle-pgbackrest
+repo1-s3-bucket={{ pgbackrest_s3_bucket }}
+repo1-s3-endpoint=nyc3.digitaloceanspaces.com
+repo1-s3-region=nyc3
+repo1-s3-key={{ pgbackrest_s3_key }}
+repo1-s3-key-secret={{ pgbackrest_s3_key_secret }}
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass={{ pgbackrest_cipher_pass }}
+repo1-retention-full=4
+
+repo2-type=posix
+repo2-path={{ pgbackrest_synology_repo_path }}
+repo2-host={{ pgbackrest_synology_host }}
+repo2-host-type=ssh
+repo2-host-user=pgbackrest
+repo2-cipher-type=aes-256-cbc
+repo2-cipher-pass={{ pgbackrest_cipher_pass }}
+repo2-retention-full=4
+cmd-ssh=/usr/local/sbin/oracle-pgbackrest-ssh
+
+spool-path=/var/spool/oracle-pgbackrest
+log-path=/var/log/oracle-pgbackrest
+
+[global:archive-push]
+archive-async=y
+
+[oracle]
+pg1-path={{ oracle_db_data_dir }}
+pg1-port=5432
+pg1-socket-path=/run/postgresql

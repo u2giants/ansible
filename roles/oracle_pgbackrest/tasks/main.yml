@@ -1,0 +1,137 @@
+---
+- name: Require the dedicated backup repository settings and credentials
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'oracle-db-ash-1'
+      - pgbackrest_s3_bucket is match('^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$')
+      - pgbackrest_synology_host is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*\\.ts\\.net\\Z')
+      - pgbackrest_synology_known_hosts | trim | length > 0
+      - pgbackrest_synology_ssh_key | trim | length > 0
+      - pgbackrest_cipher_pass is match('[!-~]{32,}\\Z')
+      - pgbackrest_s3_key is match('[a-zA-Z0-9]+\\Z')
+      - pgbackrest_s3_key_secret is match('[a-zA-Z0-9+/=]+\\Z')
+  no_log: true
+
+- name: Install pgBackRest and its SSH client
+  ansible.builtin.apt:
+    name: [pgbackrest, openssh-client]
+    state: present
+
+- name: Create the protected backup configuration directory
+  ansible.builtin.file:
+    path: /etc/oracle-pgbackrest
+    state: directory
+    owner: root
+    group: postgres
+    mode: "0750"
+
+- name: Create the backup spool and log directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0750"
+  loop:
+    - /var/spool/oracle-pgbackrest
+    - /var/log/oracle-pgbackrest
+
+- name: Install the Synology SSH identity and pinned host key
+  ansible.builtin.copy:
+    content: "{{ item.content | trim }}\n"
+    dest: "/etc/oracle-pgbackrest/{{ item.filename }}"
+    owner: root
+    group: postgres
+    mode: "{{ item.mode }}"
+  loop:
+    - {filename: synology.key, content: "{{ pgbackrest_synology_ssh_key }}", mode: "0640"}
+    - {filename: known_hosts, content: "{{ pgbackrest_synology_known_hosts }}", mode: "0640"}
+  no_log: true
+  diff: false
+
+- name: Install the Tailscale-bound pgBackRest SSH client
+  ansible.builtin.copy:
+    src: oracle-pgbackrest-ssh.sh
+    dest: /usr/local/sbin/oracle-pgbackrest-ssh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure both encrypted backup repositories
+  ansible.builtin.template:
+    src: pgbackrest.conf.j2
+    dest: /etc/oracle-pgbackrest/pgbackrest.conf
+    owner: root
+    group: postgres
+    mode: "0640"
+  no_log: true
+  diff: false
+
+- name: Initialize the backup stanza in both repositories
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - postgres
+      - --
+      - /usr/bin/pgbackrest
+      - --config=/etc/oracle-pgbackrest/pgbackrest.conf
+      - --stanza=oracle
+      - --log-level-console=info
+      - stanza-create
+  register: oracle_pgbackrest_stanza
+  changed_when: >-
+    oracle_pgbackrest_stanza.stdout_lines | select('search', 'already exists on repo[12] and is valid') | list | length < 2
+  no_log: true
+
+- name: Enable continuous PostgreSQL WAL archiving
+  ansible.builtin.template:
+    src: oracle-archive.conf.j2
+    dest: "{{ oracle_db_config_dir }}/oracle-archive.conf"
+    owner: root
+    group: postgres
+    mode: "0640"
+  notify: Restart PostgreSQL for Oracle WAL archiving
+
+- name: Apply archive settings before enabling backup jobs
+  ansible.builtin.meta: flush_handlers
+
+- name: Install the isolated point-in-time restore drill
+  ansible.builtin.copy:
+    src: oracle-pgbackrest-restore-drill.sh
+    dest: /usr/local/sbin/oracle-pgbackrest-restore-drill.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the backup and restore systemd services
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - oracle-pgbackrest-backup@.service
+    - oracle-pgbackrest-restore-drill@.service
+  register: oracle_pgbackrest_services
+
+- name: Install the nightly and weekly backup timers
+  ansible.builtin.template:
+    src: oracle-pgbackrest-backup.timer.j2
+    dest: "/etc/systemd/system/oracle-pgbackrest-{{ item.type }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {type: incr, calendar: "Mon..Sat *-*-* 02:00:00 America/New_York", persistent: "false"}
+    - {type: full, calendar: "Sun *-*-* 03:00:00 America/New_York", persistent: "true"}
+  register: oracle_pgbackrest_timers
+
+- name: Enable the scheduled backup jobs
+  ansible.builtin.systemd_service:
+    name: "oracle-pgbackrest-{{ item.item.type }}.timer"
+    enabled: true
+    daemon_reload: "{{ item is changed or oracle_pgbackrest_services is changed }}"
+    state: "{{ 'restarted' if item is changed else 'started' }}"
+  loop: "{{ oracle_pgbackrest_timers.results }}"

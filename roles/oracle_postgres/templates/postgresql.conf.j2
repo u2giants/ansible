@@ -1,0 +1,21 @@
+# Managed by Ansible.
+data_directory = '{{ oracle_db_data_dir }}'
+hba_file = '{{ oracle_db_config_dir }}/pg_hba.conf'
+ident_file = '{{ oracle_db_config_dir }}/pg_ident.conf'
+external_pid_file = '/run/postgresql/{{ oracle_postgres_major }}-oracle.pid'
+unix_socket_directories = '/run/postgresql'
+port = 5432
+listen_addresses = 'localhost,{{ oracle_db_private_lan_ip }}'
+
+shared_buffers = {{ oracle_postgres_shared_buffers }}
+effective_cache_size = {{ oracle_postgres_effective_cache_size }}
+maintenance_work_mem = {{ oracle_postgres_maintenance_work_mem }}
+work_mem = {{ oracle_postgres_work_mem }}
+random_page_cost = {{ oracle_postgres_random_page_cost }}
+
+password_encryption = scram-sha-256
+ssl = on
+ssl_cert_file = '{{ oracle_db_config_dir }}/server.crt'
+ssl_key_file = '{{ oracle_db_config_dir }}/server.key'
+
+include_if_exists = 'oracle-archive.conf'

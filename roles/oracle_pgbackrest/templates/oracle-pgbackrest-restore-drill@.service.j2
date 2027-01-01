@@ -1,0 +1,18 @@
+[Unit]
+Description=Oracle PostgreSQL isolated PITR drill (repository and UTC epoch %i)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor={{ pgbackrest_restore_mount }}
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+ReadWritePaths={{ pgbackrest_restore_mount }}
+InaccessiblePaths={{ oracle_db_data_dir }} {{ oracle_db_wal_dir }} /run/postgresql
+TimeoutStartSec=30min
+ExecStart=/usr/local/sbin/oracle-pgbackrest-restore-drill.sh %i {{ oracle_postgres_major }} {{ pgbackrest_restore_mount }} {{ oracle_db_nvme_mount }}

@@ -1,0 +1,71 @@
+---
+- name: Require the Ashburn host and both firewall opt-ins
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'oracle-db-ash-1'
+      - enable_phase2 | bool
+      - oracle_db_firewall_apply | bool
+
+- name: Read the local address of this SSH session
+  ansible.builtin.command: printenv SSH_CONNECTION
+  become: false
+  register: oracle_db_firewall_connection
+  changed_when: false
+  check_mode: false
+
+- name: Read the Tailscale interface addresses
+  ansible.builtin.command: ip -j address show dev tailscale0
+  register: oracle_db_firewall_tailnet
+  changed_when: false
+  check_mode: false
+
+- name: Refuse to activate the firewall from a non-Tailscale SSH session
+  ansible.builtin.assert:
+    that:
+      - oracle_db_firewall_connection.stdout.split() | length == 4
+      - oracle_db_firewall_connection.stdout.split()[3] == '22'
+      - oracle_db_firewall_connection.stdout.split()[2] in
+        (oracle_db_firewall_tailnet.stdout | from_json | first).addr_info | map(attribute='local')
+
+- name: Install nftables without changing the distribution firewall service
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+
+- name: Install the validated dedicated firewall rules
+  ansible.builtin.template:
+    src: oracle-db.nft.j2
+    dest: /etc/oracle-db.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft --check --file %s
+  notify: Apply Oracle database firewall
+
+- name: Install the dedicated firewall service without a global flush
+  ansible.builtin.copy:
+    src: oracle-db-firewall.service
+    dest: /etc/systemd/system/oracle-db-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply Oracle database firewall
+
+- name: Activate any updated firewall configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the dedicated firewall at boot
+  ansible.builtin.systemd_service:
+    name: oracle-db-firewall.service
+    enabled: true
+    state: started
+
+- name: Reopen the SSH connection through the installed firewall
+  ansible.builtin.meta: reset_connection
+  when: not ansible_check_mode
+
+- name: Confirm SSH still works over Tailscale
+  ansible.builtin.ping:
