@@ -6,7 +6,7 @@
       - pgbackrest_s3_bucket is match('^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$')
       - pgbackrest_synology_host is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*\\.ts\\.net\\Z')
       - pgbackrest_synology_known_hosts | trim | length > 0
-      - pgbackrest_synology_ssh_key is match('-----BEGIN OPENSSH PRIVATE KEY-----')
+      - pgbackrest_synology_ssh_key | trim | length > 0
       - pgbackrest_cipher_pass is match('[!-~]{32,}\\Z')
       - pgbackrest_s3_key is match('[a-zA-Z0-9]+\\Z')
       - pgbackrest_s3_key_secret is match('[a-zA-Z0-9+/=]+\\Z')

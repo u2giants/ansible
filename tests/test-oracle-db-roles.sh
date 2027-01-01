@@ -27,7 +27,7 @@ def settings(text):
     return dict(tuple(field.strip() for field in line.split("=", 1)) for line in uncomment(text) if "=" in line)
 
 
-inventory = read("inventory/hosts.ini")
+inventory = read("inventory/oracle_db.ini")
 oracle_inventory = re.search(r"(?m)^\[oracle_db\]\n([^\[]+)", inventory)[1]
 assert uncomment(oracle_inventory) == ["oracle-db-ash-1"], oracle_inventory
 
