@@ -1,0 +1,158 @@
+name: apply-oracle-db
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: Ansible tags (run oracle_db_firewall by itself)
+        type: string
+        default: "phase1"
+      sha:
+        description: Exact authorized main commit (full SHA)
+        type: string
+        required: true
+      check_only:
+        description: Preview the requested changes
+        type: boolean
+        default: false
+
+concurrency:
+  group: apply-oracle-db
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Refuse a dispatch from any ref but main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Oracle database applies dispatch only from main"
+          exit 1
+
+      - name: Refuse a SHA that is not the current main tip
+        env:
+          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-hex commit"; exit 1; }
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          [ "$tip" = "$SHA" ] || { echo "::error::sha is not current main"; exit 1; }
+
+      - name: Validate Oracle database tags
+        env:
+          DEPLOY_TAGS: ${{ inputs.tags || 'phase1' }}
+        run: |
+          if [[ "$DEPLOY_TAGS" == *oracle_db_firewall* && "$DEPLOY_TAGS" != oracle_db_firewall ]]; then
+            echo "::error::Run the firewall role by itself: tags=oracle_db_firewall"
+            exit 1
+          fi
+          phase1_tag='(phase1|oracle_postgres|oracle_pgbackrest)'
+          if [[ "$DEPLOY_TAGS" != oracle_db_firewall && ! "$DEPLOY_TAGS" =~ ^${phase1_tag}(,${phase1_tag})*$ ]]; then
+            echo "::error::Unsupported Oracle database tag selection"
+            exit 1
+          fi
+
+      - name: Validate Oracle database 1Password references
+        # Configure the production environment variables with exact 1Password references.
+        env:
+          REFERENCES: |
+            ORACLE_DB_TAILSCALE_HOST_REF=${{ vars.ORACLE_DB_TAILSCALE_HOST_REF }}
+            ORACLE_DB_SSH_USER_REF=${{ vars.ORACLE_DB_SSH_USER_REF }}
+            ORACLE_DB_KNOWN_HOSTS_REF=${{ vars.ORACLE_DB_KNOWN_HOSTS_REF }}
+            ORACLE_DB_PRIVATE_LAN_IP_REF=${{ vars.ORACLE_DB_PRIVATE_LAN_IP_REF }}
+            HETZ_PRIVATE_LAN_IP_REF=${{ vars.HETZ_PRIVATE_LAN_IP_REF }}
+            ORACLE_DB_PRIVATE_IFACE_REF=${{ vars.ORACLE_DB_PRIVATE_IFACE_REF }}
+            ORACLE_DB_NVME_SOURCE_REF=${{ vars.ORACLE_DB_NVME_SOURCE_REF }}
+            ORACLE_DB_TLS_CERT_REF=${{ vars.ORACLE_DB_TLS_CERT_REF }}
+            ORACLE_DB_TLS_KEY_REF=${{ vars.ORACLE_DB_TLS_KEY_REF }}
+            PGBACKREST_CIPHER_PASS_REF=${{ vars.PGBACKREST_CIPHER_PASS_REF }}
+            PGBACKREST_S3_BUCKET_REF=${{ vars.PGBACKREST_S3_BUCKET_REF }}
+            PGBACKREST_S3_KEY_REF=${{ vars.PGBACKREST_S3_KEY_REF }}
+            PGBACKREST_S3_KEY_SECRET_REF=${{ vars.PGBACKREST_S3_KEY_SECRET_REF }}
+            PGBACKREST_SYNOLOGY_TAILSCALE_HOST_REF=${{ vars.PGBACKREST_SYNOLOGY_TAILSCALE_HOST_REF }}
+            PGBACKREST_SYNOLOGY_KNOWN_HOSTS_REF=${{ vars.PGBACKREST_SYNOLOGY_KNOWN_HOSTS_REF }}
+            PGBACKREST_SYNOLOGY_SSH_KEY_REF=${{ vars.PGBACKREST_SYNOLOGY_SSH_KEY_REF }}
+        run: |
+          while IFS='=' read -r name reference; do
+            if [[ "$reference" != op://vibe_coding/?*/?* ]]; then
+              echo "::error::$name must identify a field in the vibe_coding vault"
+              exit 1
+            fi
+          done <<< "${REFERENCES%$'\n'}"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Assert checkout is the authorized SHA
+        env:
+          SHA: ${{ inputs.sha }}
+        run: '[ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::checkout is not the authorized SHA"; exit 1; }'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible==14.7.0
+
+      - name: Connect to Tailscale (ephemeral tag:ci)
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Load Oracle database runtime values from 1Password
+        uses: 1password/load-secrets-action@v2
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          SSH_PRIVATE_KEY: op://vibe_coding/ci-deploy-ssh/private_key
+          ORACLE_DB_TAILSCALE_HOST: ${{ vars.ORACLE_DB_TAILSCALE_HOST_REF }}
+          ORACLE_DB_SSH_USER: ${{ vars.ORACLE_DB_SSH_USER_REF }}
+          ORACLE_DB_KNOWN_HOSTS: ${{ vars.ORACLE_DB_KNOWN_HOSTS_REF }}
+          ORACLE_DB_PRIVATE_LAN_IP: ${{ vars.ORACLE_DB_PRIVATE_LAN_IP_REF }}
+          HETZ_PRIVATE_LAN_IP: ${{ vars.HETZ_PRIVATE_LAN_IP_REF }}
+          ORACLE_DB_PRIVATE_IFACE: ${{ vars.ORACLE_DB_PRIVATE_IFACE_REF }}
+          ORACLE_DB_NVME_SOURCE: ${{ vars.ORACLE_DB_NVME_SOURCE_REF }}
+          ORACLE_DB_TLS_CERT: ${{ vars.ORACLE_DB_TLS_CERT_REF }}
+          ORACLE_DB_TLS_KEY: ${{ vars.ORACLE_DB_TLS_KEY_REF }}
+          PGBACKREST_CIPHER_PASS: ${{ vars.PGBACKREST_CIPHER_PASS_REF }}
+          PGBACKREST_S3_BUCKET: ${{ vars.PGBACKREST_S3_BUCKET_REF }}
+          PGBACKREST_S3_KEY: ${{ vars.PGBACKREST_S3_KEY_REF }}
+          PGBACKREST_S3_KEY_SECRET: ${{ vars.PGBACKREST_S3_KEY_SECRET_REF }}
+          PGBACKREST_SYNOLOGY_TAILSCALE_HOST: ${{ vars.PGBACKREST_SYNOLOGY_TAILSCALE_HOST_REF }}
+          PGBACKREST_SYNOLOGY_KNOWN_HOSTS: ${{ vars.PGBACKREST_SYNOLOGY_KNOWN_HOSTS_REF }}
+          PGBACKREST_SYNOLOGY_SSH_KEY: ${{ vars.PGBACKREST_SYNOLOGY_SSH_KEY_REF }}
+
+      - name: Install SSH identity and trusted host key
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keygen -y -f ~/.ssh/id_ed25519 </dev/null >/dev/null
+          printf '%s\n' "$ORACLE_DB_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh-keygen -F "$ORACLE_DB_TAILSCALE_HOST" -f ~/.ssh/known_hosts >/dev/null
+
+      - name: Apply or preview the Oracle database playbook
+        env:
+          DEPLOY_TAGS: ${{ inputs.tags || 'phase1' }}
+          CHECK_ONLY: ${{ inputs.check_only || vars.ENABLE_AUTO_APPLY != 'true' }}
+        run: |
+          tags="$DEPLOY_TAGS"
+          extra=()
+          if [[ "$tags" == oracle_db_firewall ]]; then
+            extra+=(-e enable_phase2=true -e oracle_db_firewall_apply=true)
+          fi
+          if [[ "$CHECK_ONLY" != false ]]; then
+            extra+=(--check --diff)
+          fi
+          ansible-playbook -i inventory/oracle_db.ini playbooks/oracle-db.yml -l oracle_db --tags "$tags" "${extra[@]}"
