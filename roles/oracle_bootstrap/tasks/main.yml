@@ -61,7 +61,7 @@
           - tailscale
           - up
           - --hostname=oracle-db-ash-1
-          - --advertise-tags=tag:server
+          - --advertise-tags=tag:ci
           - --auth-key=file:/dev/stdin
           - --timeout=60s
         stdin: "{{ oracle_bootstrap_tailscale_authkey }}"
