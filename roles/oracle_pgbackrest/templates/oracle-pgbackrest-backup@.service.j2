@@ -1,0 +1,13 @@
+[Unit]
+Description=Oracle pgBackRest %i backup to Spaces and Synology
+After=network-online.target {{ oracle_db_service }}
+Wants=network-online.target
+Requires={{ oracle_db_service }}
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+UMask=0077
+# A failure in either repository fails the unit while still attempting both.
+ExecStart=/bin/bash -c 'rc=0; for repo in 1 2; do /usr/bin/pgbackrest --config=/etc/oracle-pgbackrest/pgbackrest.conf --stanza=oracle --repo="$$repo" --type=%i backup || rc=1; done; exit "$$rc"'

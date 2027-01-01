@@ -1,0 +1,15 @@
+# Replace only the dedicated table, in one atomic transaction.
+destroy table inet oracle_db
+table inet oracle_db {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        ct state invalid drop
+        iifname "lo" accept
+        iifname "tailscale0" tcp dport 22 accept
+        iifname "{{ oracle_db_private_iface }}" ip saddr {{ hetz_private_lan_ip }}/32 ip daddr {{ oracle_db_private_lan_ip }} tcp dport 5432 accept
+        tcp dport { 22, 80, 443, 5432 } drop
+        ct state established,related accept
+        iifname "{{ oracle_db_private_iface }}" udp sport 67 udp dport 68 accept
+        ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    }
+}

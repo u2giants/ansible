@@ -1,0 +1,41 @@
+---
+enable_phase1: true
+enable_phase2: false
+oracle_db_firewall_apply: false
+
+ansible_host: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_TAILSCALE_HOST') }}"
+ansible_user: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_SSH_USER') }}"
+ansible_host_key_checking: true
+ansible_python_interpreter: /usr/bin/python3
+ansible_ssh_common_args: -o StrictHostKeyChecking=yes
+
+oracle_db_private_lan_ip: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_PRIVATE_LAN_IP') }}"
+hetz_private_lan_ip: "{{ lookup('ansible.builtin.env', 'HETZ_PRIVATE_LAN_IP') }}"
+oracle_db_private_iface: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_PRIVATE_IFACE') }}"
+
+oracle_postgres_major: "18"
+oracle_postgres_enable_pgroonga: false
+# The provisioned local NVMe is the ext4 root disk.
+oracle_db_nvme_mount: /
+oracle_db_nvme_source: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_NVME_SOURCE') }}"
+oracle_db_data_dir: /var/lib/oracle-postgres/data
+oracle_db_wal_dir: /var/lib/oracle-postgres/wal
+oracle_db_config_dir: "/etc/postgresql/{{ oracle_postgres_major }}/oracle"
+oracle_db_service: "postgresql@{{ oracle_postgres_major }}-oracle.service"
+oracle_postgres_tls_cert: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_TLS_CERT') }}"
+oracle_postgres_tls_key: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_TLS_KEY') }}"
+oracle_postgres_shared_buffers: 4GB
+oracle_postgres_effective_cache_size: 11GB
+oracle_postgres_maintenance_work_mem: 1GB
+oracle_postgres_work_mem: 32MB
+oracle_postgres_random_page_cost: 1.1
+
+pgbackrest_cipher_pass: "{{ lookup('ansible.builtin.env', 'PGBACKREST_CIPHER_PASS') }}"
+pgbackrest_s3_bucket: "{{ lookup('ansible.builtin.env', 'PGBACKREST_S3_BUCKET') }}"
+pgbackrest_s3_key: "{{ lookup('ansible.builtin.env', 'PGBACKREST_S3_KEY') }}"
+pgbackrest_s3_key_secret: "{{ lookup('ansible.builtin.env', 'PGBACKREST_S3_KEY_SECRET') }}"
+pgbackrest_synology_host: "{{ lookup('ansible.builtin.env', 'PGBACKREST_SYNOLOGY_TAILSCALE_HOST') }}"
+pgbackrest_synology_known_hosts: "{{ lookup('ansible.builtin.env', 'PGBACKREST_SYNOLOGY_KNOWN_HOSTS') }}"
+pgbackrest_synology_ssh_key: "{{ lookup('ansible.builtin.env', 'PGBACKREST_SYNOLOGY_SSH_KEY') }}"
+pgbackrest_synology_repo_path: /volume1/pgbackrest/oracle
+pgbackrest_restore_mount: /mnt/oracle-restore

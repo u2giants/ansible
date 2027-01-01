@@ -1,0 +1,5 @@
+---
+- name: Restart PostgreSQL for Oracle WAL archiving
+  ansible.builtin.systemd_service:
+    name: "{{ oracle_db_service }}"
+    state: restarted

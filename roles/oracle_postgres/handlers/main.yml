@@ -1,0 +1,6 @@
+---
+- name: Restart Oracle PostgreSQL
+  ansible.builtin.systemd_service:
+    name: "{{ oracle_db_service }}"
+    daemon_reload: true
+    state: restarted

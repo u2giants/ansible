@@ -1,0 +1,6 @@
+---
+- name: Apply Oracle database firewall
+  ansible.builtin.systemd_service:
+    name: oracle-db-firewall.service
+    daemon_reload: true
+    state: restarted

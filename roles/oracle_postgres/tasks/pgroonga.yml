@@ -1,0 +1,27 @@
+---
+- name: Require a pinned checksum for the optional Groonga apt bootstrap
+  ansible.builtin.assert:
+    that:
+      - oracle_postgres_pgroonga_apt_sha256 | default('') is match('^[a-f0-9]{64}$')
+
+- name: Download the verified Groonga apt bootstrap package
+  ansible.builtin.get_url:
+    url: https://packages.groonga.org/ubuntu/groonga-apt-source-latest-resolute.deb
+    checksum: "sha256:{{ oracle_postgres_pgroonga_apt_sha256 }}"
+    dest: /var/cache/apt/groonga-oracle-apt-source.deb
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the Groonga apt source
+  ansible.builtin.apt:
+    deb: /var/cache/apt/groonga-oracle-apt-source.deb
+    state: present
+  register: oracle_postgres_pgroonga_source
+
+- name: Install PGroonga for the PGDG major
+  ansible.builtin.apt:
+    name: "postgresql-{{ oracle_postgres_major }}-pgdg-pgroonga"
+    state: present
+    update_cache: "{{ oracle_postgres_pgroonga_source is changed }}"
+    policy_rc_d: 101
