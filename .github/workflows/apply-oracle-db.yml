@@ -77,6 +77,7 @@ jobs:
             PGBACKREST_SYNOLOGY_TAILSCALE_HOST_REF=${{ vars.PGBACKREST_SYNOLOGY_TAILSCALE_HOST_REF }}
             PGBACKREST_SYNOLOGY_KNOWN_HOSTS_REF=${{ vars.PGBACKREST_SYNOLOGY_KNOWN_HOSTS_REF }}
             PGBACKREST_SYNOLOGY_SSH_KEY_REF=${{ vars.PGBACKREST_SYNOLOGY_SSH_KEY_REF }}
+            PGBACKREST_SYNOLOGY_SSH_PUBKEY_REF=${{ vars.PGBACKREST_SYNOLOGY_SSH_PUBKEY_REF }}
         run: |
           while IFS='=' read -r name reference; do
             if [[ "$reference" != op://vibe_coding/?*/?* ]]; then
@@ -130,6 +131,7 @@ jobs:
           PGBACKREST_SYNOLOGY_TAILSCALE_HOST: ${{ vars.PGBACKREST_SYNOLOGY_TAILSCALE_HOST_REF }}
           PGBACKREST_SYNOLOGY_KNOWN_HOSTS: ${{ vars.PGBACKREST_SYNOLOGY_KNOWN_HOSTS_REF }}
           PGBACKREST_SYNOLOGY_SSH_KEY: ${{ vars.PGBACKREST_SYNOLOGY_SSH_KEY_REF }}
+          PGBACKREST_SYNOLOGY_SSH_PUBKEY: ${{ vars.PGBACKREST_SYNOLOGY_SSH_PUBKEY_REF }}
 
       - name: Install SSH identity and trusted host key
         run: |

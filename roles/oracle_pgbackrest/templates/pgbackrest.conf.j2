@@ -10,15 +10,17 @@ repo1-cipher-type=aes-256-cbc
 repo1-cipher-pass={{ pgbackrest_cipher_pass }}
 repo1-retention-full=4
 
-repo2-type=posix
+repo2-type=sftp
 repo2-path={{ pgbackrest_synology_repo_path }}
-repo2-host={{ pgbackrest_synology_host }}
-repo2-host-type=ssh
-repo2-host-user=pgbackrest
+repo2-sftp-host={{ pgbackrest_synology_host }}
+repo2-sftp-host-user={{ pgbackrest_synology_user }}
+repo2-sftp-private-key-file=/etc/oracle-pgbackrest/synology.key
+repo2-sftp-public-key-file=/etc/oracle-pgbackrest/synology.key.pub
+repo2-sftp-known-host=/etc/oracle-pgbackrest/known_hosts
+repo2-sftp-host-key-check-type=strict
 repo2-cipher-type=aes-256-cbc
 repo2-cipher-pass={{ pgbackrest_cipher_pass }}
 repo2-retention-full=4
-cmd-ssh=/usr/local/sbin/oracle-pgbackrest-ssh
 
 spool-path=/var/spool/oracle-pgbackrest
 log-path=/var/log/oracle-pgbackrest

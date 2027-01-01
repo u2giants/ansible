@@ -1,0 +1,112 @@
+---
+- name: Validate the bootstrap platform and deploy public keys
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_release == 'resolute'
+      - oracle_bootstrap_ci_pubkey | length > 0
+      - oracle_bootstrap_admin_pubkey | length > 0
+      - oracle_bootstrap_ci_pubkey.splitlines() | length == 1
+      - oracle_bootstrap_admin_pubkey.splitlines() | length == 1
+    fail_msg: Bootstrap requires Ubuntu Resolute and both deploy public keys on single lines.
+
+- name: Install the official Tailscale repository signing key
+  ansible.builtin.get_url:
+    url: https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable the signed Tailscale apt repository
+  ansible.builtin.apt_repository:
+    repo: deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu resolute main
+    filename: tailscale
+    state: present
+
+- name: Install Tailscale and sudo
+  ansible.builtin.apt:
+    name: [tailscale, sudo]
+    state: present
+
+- name: Enable and start the Tailscale service
+  ansible.builtin.systemd_service:
+    name: tailscaled.service
+    enabled: true
+    state: started
+
+- name: Read the current Tailscale state
+  ansible.builtin.command:
+    argv: [tailscale, status, --json, --peers=false]
+  register: oracle_bootstrap_tailscale_status
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Register the host when Tailscale is not running
+  when:
+    - not ansible_check_mode
+    - (oracle_bootstrap_tailscale_status.stdout | from_json).BackendState != 'Running'
+  vars:
+    oracle_bootstrap_tailscale_authkey: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_TAILSCALE_AUTHKEY') | trim }}"
+  block:
+    - name: Require a Tailscale auth key for registration
+      ansible.builtin.assert:
+        that: oracle_bootstrap_tailscale_authkey | length > 0
+        fail_msg: Set ORACLE_DB_TAILSCALE_AUTHKEY to register this host.
+
+    - name: Join the tailnet as the Oracle database server
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - up
+          - --hostname=oracle-db-ash-1
+          - --advertise-tags=tag:server
+          - --auth-key=file:/dev/stdin
+          - --timeout=60s
+        stdin: "{{ oracle_bootstrap_tailscale_authkey }}"
+      changed_when: true
+      no_log: true
+
+- name: Create the deploy group
+  ansible.builtin.group:
+    name: ai
+    state: present
+
+- name: Create the deploy user
+  ansible.builtin.user:
+    name: ai
+    group: ai
+    home: /home/ai
+    create_home: true
+    shell: /bin/bash
+    state: present
+
+- name: Create the deploy user SSH directory
+  ansible.builtin.file:
+    path: /home/ai/.ssh
+    state: directory
+    owner: ai
+    group: ai
+    mode: "0700"
+
+- name: Install the CI and admin deploy public keys
+  ansible.builtin.blockinfile:
+    path: /home/ai/.ssh/authorized_keys
+    create: true
+    owner: ai
+    group: ai
+    mode: "0600"
+    marker: "# {mark} ORACLE BOOTSTRAP MANAGED KEYS"
+    block: |
+      {{ oracle_bootstrap_ci_pubkey }}
+      {{ oracle_bootstrap_admin_pubkey }}
+
+- name: Grant the deploy user passwordless sudo
+  ansible.builtin.copy:
+    content: "ai ALL=(ALL) NOPASSWD: ALL\n"
+    dest: /etc/sudoers.d/ai
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s

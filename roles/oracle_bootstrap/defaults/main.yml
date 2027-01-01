@@ -1,0 +1,3 @@
+---
+oracle_bootstrap_ci_pubkey: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_CI_PUBKEY') | trim }}"
+oracle_bootstrap_admin_pubkey: "{{ lookup('ansible.builtin.env', 'ORACLE_DB_ADMIN_PUBKEY') | trim }}"

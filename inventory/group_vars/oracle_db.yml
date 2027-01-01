@@ -37,5 +37,7 @@ pgbackrest_s3_key_secret: "{{ lookup('ansible.builtin.env', 'PGBACKREST_S3_KEY_S
 pgbackrest_synology_host: "{{ lookup('ansible.builtin.env', 'PGBACKREST_SYNOLOGY_TAILSCALE_HOST') }}"
 pgbackrest_synology_known_hosts: "{{ lookup('ansible.builtin.env', 'PGBACKREST_SYNOLOGY_KNOWN_HOSTS') }}"
 pgbackrest_synology_ssh_key: "{{ lookup('ansible.builtin.env', 'PGBACKREST_SYNOLOGY_SSH_KEY') }}"
-pgbackrest_synology_repo_path: /volume1/pgbackrest/oracle
+pgbackrest_synology_ssh_pubkey: "{{ lookup('ansible.builtin.env', 'PGBACKREST_SYNOLOGY_SSH_PUBKEY') }}"
+pgbackrest_synology_user: ai
+pgbackrest_synology_repo_path: /home/oracle-pgbackrest
 pgbackrest_restore_mount: /mnt/oracle-restore
