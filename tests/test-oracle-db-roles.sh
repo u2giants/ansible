@@ -115,7 +115,7 @@ assert not should_register("Running") and not should_register("NeedsLogin", chec
 join, = (task for task in registration["block"] if "ansible.builtin.command" in task)
 command = join["ansible.builtin.command"]
 assert command["argv"][:2] == ["tailscale", "up"]
-assert {"--hostname=oracle-db-ash-1", "--advertise-tags=tag:server", "--auth-key=file:/dev/stdin"} <= set(command["argv"])
+assert {"--hostname=oracle-db-ash-1", "--advertise-tags=tag:ci", "--auth-key=file:/dev/stdin"} <= set(command["argv"])
 assert command["stdin"] == "{{ oracle_bootstrap_tailscale_authkey }}" and join["no_log"] is True
 keys, = (task["ansible.builtin.blockinfile"] for task in bootstrap_tasks if "ansible.builtin.blockinfile" in task)
 assert keys["path"] == "/home/ai/.ssh/authorized_keys" and keys["mode"] == "0600"
